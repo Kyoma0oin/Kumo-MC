@@ -1336,3 +1336,137 @@ body.noart .worlds .picture,
     margin-bottom: 14px;
   }
 }
+.local.publicHost {
+  display: flex;
+  color: var(--accent);
+  font-weight: 650;
+}
+@media (max-width: 710px) {
+  .publicHost span {
+    display: none;
+  }
+  .local.publicHost {
+    margin-right: 0;
+  }
+}
+.shareStrip {
+  margin-bottom: 18px;
+  padding: 12px 20px;
+  gap: 12px;
+}
+.shareStrip.shared,
+.shareCard {
+  border-color: var(--hover);
+}
+.netIcon {
+  width: 37px;
+  height: 37px;
+  background: var(--tint);
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  border-radius: var(--button);
+  flex-shrink: 0;
+}
+.shareStrip em {
+  line-height: 1.55;
+}
+.shareStrip .text {
+  flex-direction: row-reverse;
+  color: var(--accent);
+}
+.publicIP,
+.addressBar strong {
+  font:
+    500 14px Mono,
+    monospace;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.addressBar strong {
+  font-size: clamp(16px, 1.8vw, 22px);
+  color: var(--accent);
+}
+.addressBar {
+  background: var(--bg);
+  border: 1px solid var(--hover);
+  padding: 16px;
+  border-radius: var(--button);
+  margin: 18px 0;
+}
+.shareCard {
+  padding: 24px;
+}
+.shareMain {
+  padding: 24px 0;
+}
+.shareMain h2 {
+  font-size: clamp(23px, 2.4vw, 36px);
+  line-height: 1.25;
+}
+.shareMain .chips,
+.shareMain .actions,
+.guide {
+  margin-top: 16px;
+}
+.networkNote {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.networkNote svg,
+.guide li::marker {
+  color: var(--accent);
+}
+.netGrid .panel {
+  margin: 0;
+}
+.guide {
+  padding-left: 22px;
+  color: var(--muted);
+}
+.guide li {
+  margin-bottom: 10px;
+  padding-left: 4px;
+}
+.panel:has(#lanip) > .actions {
+  margin: 20px 0;
+}
+.panel:has(#lanip) > .primary {
+  margin-top: 15px;
+}
+@media (max-height: 790px) {
+  .shareStrip {
+    padding: 8px 16px;
+    margin-bottom: 14px;
+  }
+  .nav {
+    padding: 7px 12px;
+  }
+  .nav + small {
+    margin-top: 12px;
+  }
+  aside {
+    gap: 10px;
+  }
+}
+@media (max-width: 710px) {
+  .shareStrip {
+    padding: 12px;
+    gap: 6px;
+  }
+  .shareStrip .netIcon {
+    display: none;
+  }
+  .addressBar,
+  .shareCard {
+    padding: 12px;
+  }
+  .netGrid .panel {
+    margin: 0;
+  }
+}

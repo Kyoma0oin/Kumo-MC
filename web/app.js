@@ -62,6 +62,7 @@ const nav = {
   worlds: ['I miei mondi', 'layers'],
   content: ['Contenuti', 'puzzle'],
   players: ['Giocatori', 'users'],
+  internet: ['Internet', 'globe'],
   console: ['Console', 'square-terminal'],
   settings: ['Impostazioni', 'settings-2'],
   themes: ['Aspetto', 'palette'],
@@ -157,13 +158,14 @@ function sidebar() {
  ${W ? `<button class="switcher" data-do="switch"><span class="thumb">${icon('box', 20)}</span><span class="cut"><b>${esc(W.name)}</b><em>${loaders[W.loader]} · ${W.version}</em></span>${icon('chevrons-up-down', 16)}</button>` : ''}
  <nav>${items}</nav><div class="push"></div>
  <button class="persona" data-do="nav" data-tab="themes"><span class="avatar"></span><span><em>Tema attivo</em><b>${t[0]}</b></span>${icon(t[1], 20)}</button>
- <div class="row bottom"><span>${icon('monitor', 15)} Kumo 1.0</span>${mini('quit', 'Esci da Kumo', 'power')}</div>`;
+ <div class="row bottom"><span>${icon('monitor', 15)} Kumo 1.1</span>${mini('quit', 'Esci da Kumo', 'power')}</div>`;
 }
 function head() {
   el('head').innerHTML =
-    `<div class="actions">${btn('menu', '', 'menu', 'compact', 'aria-label="Menu"')}<h1>${nav[tab][0]}</h1></div><div class="actions"><span class="local">${icon('monitor', 16)} Host locale</span>${mini('sound', D.sound ? 'Disattiva suono' : 'Attiva suono', D.sound ? 'volume-2' : 'volume-x')}${btn('create', '<span>Nuovo mondo</span>', 'plus', 'new', 'aria-label="Nuovo mondo"')}</div>`;
+    `<div class="actions">${btn('menu', '', 'menu', 'compact', 'aria-label="Menu"')}<h1>${nav[tab][0]}</h1></div><div class="actions"><span id="hostStatus" role="status" class="local"></span>${mini('sound', D.sound ? 'Disattiva suono' : 'Attiva suono', D.sound ? 'volume-2' : 'volume-x')}${btn('create', '<span>Nuovo mondo</span>', 'plus', 'new', 'aria-label="Nuovo mondo"')}</div>`;
 }
 function go(next) {
+  if (next === 'mobile') api('refreshNetwork').catch(() => {});
   tab = next;
   filter = '';
   document.body.classList.remove('drawer');
@@ -185,6 +187,7 @@ function render() {
           players,
           console: consolePage,
           settings: () => editor(W, false),
+          internet: internetPage,
           mobile: phone,
           themes: looks,
         }[tab]();
@@ -206,6 +209,7 @@ function home() {
  <h2>${esc(W.name)}</h2>${meta(W)}
  <div class="actions">${controller()}${btn('join', 'Gioca', 'gamepad-2', 'glass')}${mini('folder', 'Apri la cartella del mondo', 'folder-open')}</div></div>
  <button class="credit" data-do="nav" data-tab="themes">${icon(themes[D.theme][1], 15)} ${themes[D.theme][0]}</button></section>
+ ${shareStrip()}
  <div class="stats">
  <section class="panel"><div class="row"><h3>${icon('activity')}Risorse del PC</h3><span class="muted fine">Ultimi 60 s</span></div>
  <div class="meters"><div> <span class="dot"></span> CPU <strong id="cpu">—</strong></div><div><span class="dot alt"></span> RAM <strong id="ram">—</strong></div></div>
@@ -245,6 +249,19 @@ function graph() {
   el('plot').innerHTML = out;
 }
 function live() {
+  const flag = el('hostStatus');
+  const publicId = D.internet.address ? D.internet.world : '';
+  if (flag && flag.dataset.world !== publicId) {
+    const shared = D.worlds.find((w) => w.id === publicId);
+    flag.dataset.world = publicId;
+    flag.classList.toggle('publicHost', !!shared);
+    flag.title = shared ? 'Condivisione Internet · ' + shared.name : 'Server ospitato su questo PC';
+    flag.innerHTML = shared
+      ? icon('globe', 16) + '<span>Playit attivo</span>'
+      : icon('monitor', 16) + ' Host locale';
+  }
+  if (el('playitTime'))
+    el('playitTime').textContent = Math.max(0, Math.ceil((D.internet.expires - Date.now()) / 1000)) + ' s';
   if (el('connection'))
     el('connection').textContent = D.mobile.connected
       ? 'Telefono collegato'
@@ -306,10 +323,16 @@ async function sync(force = false) {
   if (
     tab === 'mobile' &&
     old &&
-    (old.mobile.connected !== D.mobile.connected || !!old.mobile.code !== !!D.mobile.code)
+    (old.mobile.connected !== D.mobile.connected ||
+      !!old.mobile.code !== !!D.mobile.code ||
+      old.mobile.address !== D.mobile.address ||
+      old.tailnet.join() !== D.tailnet.join() ||
+      old.ips.join() !== D.ips.join() ||
+      old.internet.linked !== D.internet.linked)
   )
     force = true;
-  const status = D.worlds.map((w) => w.id + w.status + w.players.join(',')).join('/');
+  const status =
+    D.worlds.map((w) => w.id + w.status + w.players.join(',')).join('/') + JSON.stringify(D.internet);
   if (old)
     for (let w of D.worlds) {
       const prev = old.worlds.find((x) => x.id === w.id)?.status;
@@ -317,7 +340,13 @@ async function sync(force = false) {
       if (prev && prev !== w.status && w.status === 'error')
         toast(w.logs.at(-1)?.[1] || 'Errore all’avvio', true);
     }
-  if (force || !old || (lastStatus !== status && ['home', 'console', 'players', 'worlds'].includes(tab)))
+  if (old && old.internet.address !== D.internet.address && D.internet.address)
+    toast('Indirizzo pubblico pronto. Puoi copiarlo in Internet.');
+  if (
+    force ||
+    !old ||
+    (lastStatus !== status && ['home', 'console', 'players', 'worlds', 'internet'].includes(tab))
+  )
     render();
   else live();
   lastStatus = status;

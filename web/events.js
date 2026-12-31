@@ -8,10 +8,13 @@ function joinDialog() {
     'Gioca su ' + esc(W.name),
     `<p>Usa Minecraft ${W.version} · ${loaders[W.loader]}. Chiudi il gioco prima di aggiornare la lista multiplayer.</p>
  <label>Su questo PC<input readonly value="127.0.0.1:${W.port}"></label>
- ${W.lan ? '<label>Altri giocatori nella rete locale<input readonly value="' + D.ips.map((ip) => ip + ':' + W.port).join(' · ') + '"></label>' : '<p>Per invitare altri giocatori abilita “Apri in rete” nelle impostazioni.</p>'}
+ ${W.lan ? '<label>Rete locale<input readonly value="' + D.ips.map((ip) => ip + ':' + W.port).join(' · ') + '"></label>' : ''}
+ ${D.internet.world === W.id && D.internet.address ? '<label>Indirizzo Internet per gli amici<input readonly value="' + esc(D.internet.address) + '"></label>' : btn('nav', 'Invita amici da altre reti', 'globe', 'soft', 'data-tab="internet"')}
  <label>Launcher<select id="launcher">${opt(opts, Object.keys(opts)[0])}</select></label>
  <label class="row switch">Salva nome e IP in .minecraft/servers.dat<input type="checkbox" id="addServer" checked></label><p>Kumo crea una copia della lista prima di modificarla. Se usi una cartella di gioco diversa, aggiungi il server manualmente.</p>`,
-    btn('copyIP', 'Copia IP', 'copy', 'soft') + btn('launch', 'Continua', 'gamepad-2', 'primary'),
+    (D.internet.world === W.id && D.internet.address
+      ? btn('copyPublic', 'Copia invito', 'copy', 'soft')
+      : btn('copyIP', 'Copia IP', 'copy', 'soft')) + btn('launch', 'Continua', 'gamepad-2', 'primary'),
   );
 }
 function switcher() {
@@ -156,8 +159,74 @@ async function handle(a, d) {
       theme();
       return render();
     case 'pair':
-      await api('pair', { ip: el('lanip').value });
+      if (
+        (D.mobile.address || D.mobile.saved) &&
+        !confirm('Revocare il vecchio abbinamento e generare un nuovo codice?')
+      )
+        return;
+      await api('pair', {
+        ip: el('lanip').value,
+        remember: el('rememberPhone')?.checked === true,
+        share: el('phoneShare')?.checked === true,
+      });
       break;
+    case 'netRefresh':
+      await api('refreshNetwork');
+      break;
+    case 'share':
+    case 'associate':
+    case 'manualLink':
+      return shareDialog(a);
+    case 'confirmShare':
+    case 'confirmLink':
+      if (el('confirmOffline') && !el('confirmOffline').checked)
+        throw Error('Conferma di aver compreso il rischio della modalità offline.');
+      await api(a === 'confirmShare' ? 'playitOn' : 'playitLink', {
+        manual: d.manual === 'true',
+        offline: el('confirmOffline')?.checked === true,
+      });
+      closeModal();
+      tab = 'internet';
+      break;
+    case 'endShare':
+      if (
+        D.internet.address &&
+        !confirm('Disconnettere i giocatori collegati via Playit? Il mondo resterà acceso.')
+      )
+        return;
+      await api('playitOff');
+      break;
+    case 'forgetPlayit':
+      if (
+        !confirm(
+          'Scollegare Playit da questo PC? Il tunnel resterà nel tuo account Playit, dove potrai eliminarlo.',
+        )
+      )
+        return;
+      await api('playitForget');
+      break;
+    case 'copyPublic':
+    case 'copyInvite':
+      if (!D.internet.address || D.internet.world !== id) throw Error('Indirizzo non disponibile.');
+      await navigator.clipboard.writeText(
+        a === 'copyPublic'
+          ? D.internet.address
+          : W.name + ' · Minecraft Java ' + W.version + ' · ' + loaders[W.loader] + '\n' + D.internet.address,
+      );
+      return toast(a === 'copyPublic' ? 'Indirizzo copiato' : 'Invito copiato');
+    case 'copyTarget':
+      await navigator.clipboard.writeText('127.0.0.1:17437');
+      return toast('Destinazione locale copiata');
+    case 'mobileMode':
+      mobileMode = d.mode;
+      return render();
+    case 'mobileSetup':
+      mobileMode = 'tailscale';
+      return go('mobile');
+    case 'remoteCopy':
+      if (!D.mobile.code) throw Error('Codice scaduto');
+      await navigator.clipboard.writeText(['KUMO1', D.mobile.address, D.mobile.pin, D.mobile.code].join('|'));
+      return toast('Dati privati copiati. Incollali solo sul tuo telefono.');
     case 'unpair':
       await api('unpair');
       break;

@@ -169,12 +169,6 @@ function players() {
  <form class="actions wrap" id="manage"><input required id="player" aria-label="Nome giocatore" pattern="[a-zA-Z0-9_]{1,16}" placeholder="Nome giocatore"><select id="operation" aria-label="Azione">${opt({ 'whitelist add': 'Consenti ingresso', 'whitelist remove': 'Rimuovi dalla lista', op: 'Assegna operatore', deop: 'Revoca operatore', kick: 'Espelli', ban: 'Bandisci', pardon: 'Rimuovi ban' }, 'whitelist add')}</select><button class="primary" ${W.status !== 'on' ? 'disabled' : ''}>Esegui</button></form>
  <p>${W.status !== 'on' ? 'Avvia il server per gestire i giocatori. ' : ''}I risultati compaiono nella console.</p></section>${terminal(false)}`;
 }
-function phone() {
-  const m = D.mobile;
-  return `<section class="panel"><h2>${icon('smartphone', 23)} Kumo Remote</h2><p>Installa l’APK sul telefono e collegalo alla stessa rete privata del PC. Potrai scegliere il mondo, avviare o fermare il server, seguire la console e scrivere in chat.</p>
- ${m.address ? `<h3 id="connection"></h3><div class="fields"><label>Indirizzo del PC<input readonly value="${m.address}"></label><label>Impronta del PC<input readonly value="${m.pin}"></label>${m.code ? `<label>Codice monouso · <span id="pairtime"></span><input readonly value="${m.code}"></label>` : ''}</div><p>Il codice vale cinque minuti e ammette cinque tentativi. Un nuovo abbinamento revoca quello precedente.</p>` : ''}
- <div class="actions wrap"><select id="lanip" aria-label="IP del PC">${opt(same(D.ips), m.address)}</select>${btn('pair', m.address ? 'Nuovo codice' : 'Attiva collegamento', 'smartphone', 'primary', D.ips.length ? '' : 'disabled')}${m.address ? btn('unpair', 'Disattiva', 'power', 'stop') : ''}</div><p>${D.ips.length ? 'Connessione HTTPS sulla porta 17436. Se richiesto, consenti l’accesso solo sulla rete privata.' : 'Nessuna rete privata trovata. Verifica Wi-Fi o Ethernet.'} Kumo deve restare aperto sul PC.</p></section>`;
-}
 function looks() {
   const t = themes[D.theme];
   return `<div class="grid themes">${Object.entries(themes)

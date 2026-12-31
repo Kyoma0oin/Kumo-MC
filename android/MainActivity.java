@@ -1,6 +1,7 @@
 package io.github.kumo.remote;
 import android.app.*;
 import android.content.*;
+import android.content.ClipboardManager;
 import android.graphics.*;
 import android.graphics.drawable.*;
 import android.os.*;
@@ -63,23 +64,76 @@ public class MainActivity extends Activity {
     ImageView img=new ImageView(this);img.setImageBitmap(BitmapFactory.decodeStream(f,null,options));img.setScaleType(ImageView.ScaleType.CENTER_CROP);img.setBackground(shape(card,radius));img.setClipToOutline(true);add(img,18);img.getLayoutParams().height=dp(126);
    }catch(IOException ignored){}
  }
+ private boolean privateIP(String value){
+  if(!value.matches("\\d{1,3}(\\.\\d{1,3}){3}"))return false;
+  String[] parts=value.split("\\.");
+  for(String p:parts)if(Integer.parseInt(p)>255||(p.length()>1&&p.startsWith("0")))return false;
+  int a=Integer.parseInt(parts[0]),b=Integer.parseInt(parts[1]);
+  return a==10||(a==172&&b>=16&&b<=31)||(a==192&&b==168)||(a==100&&b>=64&&b<=127&&!value.equals("100.100.100.100"));
+ }
+ private void vpn(){
+   try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://tailscale.com/download/android")));}
+   catch(Exception ex){message.setText("Apri tailscale.com/download/android nel browser.");}
+ }
+ private void pastePair(){
+   ClipboardManager cm=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+   ClipData data=cm.getPrimaryClip();
+   if(data!=null&&data.getItemCount()>0){
+    String[] fields=String.valueOf(data.getItemAt(0).getText()).trim().split("\\|");
+    if(fields.length==4&&fields[0].equals("KUMO1")&&privateIP(fields[1])&&fields[2].matches("[A-Fa-f0-9]{16}")&&fields[3].matches("\\d{6}")){
+      addr.setText(fields[1]);finger.setText(fields[2]);code.setText(fields[3]);message.setText("Controlla i dati del PC e premi Collega.");return;
+    }
+   }
+   message.setText("Copia i dati privati dalla pagina App Android del tuo PC.");
+ }
  private void login(String reason){
   showing=false;signature="";header();message.setText(reason);banner();text("Collega il PC",29,Color.WHITE,18);
-  text("Apri App Android in Kumo sul PC e attiva il collegamento. Usa la stessa rete Wi-Fi e riporta i tre dati qui sotto.",15,0xffbcc8d8,10);
-  addr=input("Indirizzo IPv4 del PC",InputType.TYPE_CLASS_PHONE);addr.setText(ip);
+  text("Per il 4G/5G o un altro Wi-Fi usa Tailscale sul PC e sul telefono con lo stesso account. In Kumo sul PC apri App Android → Fuori casa e attiva l’abbinamento.",15,0xffbcc8d8,10);
+  text("A casa puoi scegliere Solo rete locale. Usa solo dati generati dal tuo PC.",14,0xffbcc8d8,8);
+  addr=input("IP Tailscale o LAN del PC",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);addr.setText(ip);
   finger=input("Impronta del PC · 16 caratteri",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
   code=input("Codice monouso · 6 cifre",InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_VARIATION_PASSWORD);
   button("Collega  →",true,v->{
    ip=addr.getText().toString().trim();pin=finger.getText().toString().toUpperCase(Locale.ROOT).replaceAll("[ :\\-]","");
-   if(!ip.matches("(10\\.|192\\.168\\.|172\\.(1[6-9]|2\\d|3[01])\\.).*")||!ip.matches("\\d{1,3}(\\.\\d{1,3}){3}")||!pin.matches("[A-F0-9]{16}")||!code.getText().toString().matches("\\d{6}")){message.setText("Verifica indirizzo, impronta e codice.");return;}
+   if(!privateIP(ip)||!pin.matches("[A-F0-9]{16}")||!code.getText().toString().matches("\\d{6}")){message.setText("Verifica indirizzo, impronta e codice.");return;}
    call("pair",code.getText().toString());
   });
+  button("Incolla dati privati",false,v->pastePair());
+  button("Scarica Tailscale",false,v->vpn());
+ }
+ private void publicLink(JSONObject res,JSONObject current,String state)throws Exception{
+  String address=current.optString("publicAddress","");
+  boolean sharing=current.optBoolean("sharing",false),allowed=res.optBoolean("canShare",false);
+  if(!state.equals("on")&&!sharing)return;
+  text("Internet · Playit",18,Color.WHITE,20);
+  if(!address.isEmpty()){
+   text(address,17,accent,7).setTextIsSelectable(true);
+   String invite=current.getString("name")+" · Minecraft Java "+current.getString("version")+" · "+current.getString("loader")+"\n"+address;
+   button("Copia indirizzo",false,v->{
+    ((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Minecraft Java",address));
+    Toast.makeText(this,"Indirizzo copiato",Toast.LENGTH_SHORT).show();
+   });
+   button("Condividi invito",true,v->{
+    Intent send=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,invite);
+    startActivity(Intent.createChooser(send,"Invita a giocare"));
+   });
+  }else if(sharing)text("Collegamento a Playit in corso…",14,0xffbcc8d8,7);
+  else if(current.optBoolean("otherShared")){text("Un altro mondo sta usando il tunnel.",14,0xffbcc8d8,7);return;}
+  else if(!current.optString("shareError").isEmpty())text(current.optString("shareError"),14,0xffffac91,8);
+  if(!allowed){
+   if(!sharing)text("Associa Playit e abilita la gestione dal telefono nella pagina App Android sul PC.",14,0xffbcc8d8,6);
+   return;
+  }
+  if(sharing)button("Chiudi condivisione",false,v->new AlertDialog.Builder(this).setMessage("Disconnettere i giocatori entrati tramite Playit?").setPositiveButton("Chiudi",(d,i)->call("unshare","")).setNegativeButton("Annulla",null).show());
+  else if(!current.optBoolean("online"))text("Per pubblicare dal telefono attiva la verifica account sul PC.",14,0xffbcc8d8,7);
+  else button("Rendi accessibile online",false,v->new AlertDialog.Builder(this).setMessage("Chi conosce l’indirizzo Playit può raggiungere il mondo. Usa la lista consentiti per limitare gli ingressi. Continuare?").setPositiveButton("Condividi",(d,i)->call("share","")).setNegativeButton("Annulla",null).show());
  }
  private String status(String s){switch(s){case "on":return "Online";case "off":return "Spento";case "starting":return "Avvio in corso";case "stopping":return "Arresto";case "error":return "Errore";default:return "Occupato";}}
  private void draw(JSONObject res)throws Exception{
-  String key=res.toString();if(key.equals(signature)){message.setText("Connesso   •   "+ip);return;}
+  String connection="Connesso   •   "+("tailscale".equals(res.optString("via"))?"Tailscale":"LAN")+"   •   "+ip;
+  String key=res.toString();if(key.equals(signature)){message.setText(connection);return;}
   if(showing&&chat!=null&&chat.hasFocus()&&!chat.getText().toString().isEmpty())return;
-  signature=key;int y=showing?scroll.getScrollY():0;showing=true;colors(res.optString("theme","miku"));header();message.setText("Connesso   •   "+ip);
+  signature=key;int y=showing?scroll.getScrollY():0;showing=true;colors(res.optString("theme","miku"));header();message.setText(connection);
   JSONArray worlds=res.getJSONArray("worlds");JSONObject current=null;
   for(int i=0;i<worlds.length();i++){JSONObject w=worlds.getJSONObject(i);if(w.getString("id").equals(selected))current=w;}
   if(current==null&&worlds.length()>0){current=worlds.getJSONObject(0);selected=current.getString("id");}
@@ -88,10 +142,11 @@ public class MainActivity extends Activity {
     text(current.getString("name"),28,Color.WHITE,16);
     text(status(state)+"   ·   "+current.getString("loader")+"  "+current.getString("version"),15,accent,3);
     JSONArray people=current.getJSONArray("players");
-    text("Giocatori  "+people.length()+" / "+current.getInt("max")+"      "+(current.getBoolean("lan")?ip+":"+current.getInt("port"):"Solo PC"),14,0xffbfcbdb,9);
+    text("Giocatori  "+people.length()+" / "+current.getInt("max")+"      Porta locale "+current.getInt("port"),14,0xffbfcbdb,9);
     if(people.length()>0)text(people.join(", ").replace("\"",""),14,Color.WHITE,4);
     if(state.equals("off")||state.equals("error"))button("▶   Avvia server",true,v->call("start",""));
     if(state.equals("on")||state.equals("starting"))button("■   Arresta server",true,v->new AlertDialog.Builder(this).setMessage("Arrestare il server e salvare il mondo?").setPositiveButton("Arresta",(d,i)->call("stop","")).setNegativeButton("Annulla",null).show());
+    publicLink(res,current,state);
     chat=null;if(state.equals("on")){
      chat=input("Messaggio ai giocatori",InputType.TYPE_CLASS_TEXT);
      button("Invia in chat",false,v->{String t=chat.getText().toString().trim();if(!t.isEmpty()&&!busy){chat.setText("");call("say",t);}});
@@ -107,7 +162,8 @@ public class MainActivity extends Activity {
   }else text("Crea il primo mondo sul PC.",19,Color.WHITE,28);
   disconnect();scroll.post(()->scroll.scrollTo(0,y));
  }
- private void disconnect(){button("Scollega questo telefono",false,v->{if(!busy){token="";prefs.edit().clear().apply();login("Per ricollegarti genera un altro codice.");}});}
+ private void logout(String notice){token="";pin="";prefs.edit().clear().apply();login(notice);}
+ private void disconnect(){button("Scollega questo telefono",false,v->new AlertDialog.Builder(this).setMessage("Rimuovere l’abbinamento? Per collegarti di nuovo servirà un nuovo codice sul PC.").setPositiveButton("Scollega",(d,i)->{if(!busy)call("disconnect","");else Toast.makeText(this,"Attendi la risposta e riprova.",Toast.LENGTH_SHORT).show();}).setNegativeButton("Annulla",null).show());}
  static String fingerprint(X509Certificate certificate)throws Exception{
   byte[] bytes=MessageDigest.getInstance("SHA-256").digest(certificate.getEncoded());StringBuilder s=new StringBuilder();for(byte b:bytes)s.append(String.format(Locale.ROOT,"%02X",b&255));return s.toString();
  }
@@ -141,21 +197,22 @@ public class MainActivity extends Activity {
     runOnUiThread(()->{
      busy=false;if(isFinishing()||isDestroyed())return;
      try{
-      if(response.has("error")){String error=response.getString("error");if(error.startsWith("Ricollega")){token="";prefs.edit().clear().apply();login(error);}else{message.setText(error);Toast.makeText(this,error,Toast.LENGTH_LONG).show();}return;}
+      if(action.equals("disconnect")){logout("Per ricollegarti genera un nuovo codice sul PC.");return;}
+      if(response.has("error")){String error=response.getString("error");if(error.startsWith("Ricollega")){logout(error);}else{message.setText(error);Toast.makeText(this,error,Toast.LENGTH_LONG).show();}return;}
       if(action.equals("pair")){
        pin=response.getString("_pin");token=response.getString("token");prefs.edit().putString("ip",ip).putString("pin",pin).putString("token",token).apply();call("status","");return;
       }
       draw(response);
      }catch(Exception e){message.setText("Risposta del PC non valida.");}
     });
-   }catch(Exception e){runOnUiThread(()->{busy=false;message.setText("PC non raggiungibile. Verifica Wi-Fi, impronta e porta 17436.");});}
+   }catch(Exception e){runOnUiThread(()->{busy=false;if(action.equals("disconnect")){logout("Dati locali rimossi. Revoca l’accesso anche sul PC.");return;}message.setText(ip.startsWith("100.")?"PC non raggiungibile. Verifica Tailscale su entrambi i dispositivi, impronta e Kumo sul PC.":"PC non raggiungibile. Per il 4G/5G usa l’IP Tailscale. Verifica rete, impronta e porta 17436.");});}
   }).start();
  }
  public void onCreate(Bundle b){
   super.onCreate(b);prefs=getSharedPreferences("kumo",MODE_PRIVATE);ip=prefs.getString("ip","");pin=prefs.getString("pin","");token=prefs.getString("token","");
   scroll=new ScrollView(this);page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(22),dp(24),dp(22),dp(32));scroll.addView(page);scroll.setFillViewport(true);
   scroll.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(0,i.getSystemWindowInsetTop(),0,i.getSystemWindowInsetBottom());return i;});setContentView(scroll);
-  if(token.isEmpty())login("Controllo locale per Minecraft Java");else{header();message.setText("Connessione a "+ip);disconnect();}
+  if(token.isEmpty())login("Minecraft Java   •   LAN e Tailscale");else{header();message.setText("Connessione a "+ip);disconnect();}
  }
  protected void onResume(){super.onResume();active=true;timer.post(tick);}
  protected void onPause(){super.onPause();active=false;timer.removeCallbacks(tick);}

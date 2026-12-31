@@ -23,6 +23,11 @@ const {
 const s = require('./lib/server'),
   c = require('./lib/content'),
   mobile = require('./lib/mobile');
+const tailnet = require('./lib/tailnet');
+const internet = require('./lib/playit').manager(s);
+s.events.on('stopped', internet.stopped);
+mobile.connectGame(internet);
+process.once('exit', () => internet.end());
 const token = crypto.randomBytes(32).toString('hex'),
   port = Number(process.env.KUMO_PORT || 17435),
   host = '127.0.0.1:' + port,
@@ -57,6 +62,8 @@ function view(id) {
     sound: db.sound,
     cf: c.hasKey(),
     ips: ips(),
+    tailnet: tailnet.addresses(),
+    internet: internet.info(),
     history,
     total,
     defaults,
@@ -106,7 +113,16 @@ async function action(b, req) {
       c.setKey(b.key);
       return;
     case 'pair':
-      return mobile.enable(b.ip);
+      return mobile.enable(b.ip, { remember: b.remember, share: b.share });
+    case 'playitLink':
+      return internet.begin(null, { manual: b.manual === true });
+    case 'playitOff':
+      return internet.end();
+    case 'playitForget':
+      return internet.forget();
+    case 'refreshNetwork':
+      tailnet.refresh();
+      return mobile.restore();
     case 'unpair':
       mobile.close();
       return;
@@ -120,6 +136,8 @@ async function action(b, req) {
   }
   const w = find(b.id);
   switch (b.action) {
+    case 'playitOn':
+      return internet.begin(w, { offline: b.offline === true, manual: b.manual === true });
     case 'save': {
       s.idle(w);
       const edited = validate(b.data);
@@ -239,7 +257,17 @@ server.on('error', (e) => {
   console.error(e.message);
   process.exit(1);
 });
-server.listen(port, '127.0.0.1', notifyOpen);
+server.listen(port, '127.0.0.1', () => {
+  notifyOpen();
+  tailnet.refresh();
+  mobile.restore();
+  setInterval(() => {
+    if (mobile.info().saved) {
+      tailnet.refresh();
+      mobile.restore();
+    }
+  }, 15000).unref();
+});
 if (process.env.KUMO_TRAY)
   require('node:readline')
     .createInterface({ input: process.stdin })
