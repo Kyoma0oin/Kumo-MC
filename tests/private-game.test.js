@@ -10,6 +10,19 @@ const temp = (process.env.KUMO_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'kum
 const { manager } = require('../lib/private-game');
 const host = '127.0.0.2',
   local = '127.0.0.1';
+test('LAN e Tailscale usano la porta di gioco esistente solo se il mondo è online', () => {
+  let status = 'off',
+    ip = '100.90.10.2';
+  const service = manager({ state: () => ({ status }) }, { addresses: () => (ip ? [ip] : []) });
+  const w = { lan: true, port: 25568, id: 'server' };
+  assert.equal(service.address(w), '');
+  status = 'on';
+  assert.equal(service.address(w), ip + ':25568');
+  assert.equal(service.any(), false);
+  assert.equal(service.address({ ...w, lan: false }), '');
+  ip = '';
+  assert.equal(service.address(w), '');
+});
 test.after(() => fs.rmSync(temp, { recursive: true, force: true }));
 test('Il multiplayer Tailscale inoltra soltanto il gioco e revoca tutte le connessioni alla perdita della rete', async (t) => {
   const server = net.createServer((sock) => {

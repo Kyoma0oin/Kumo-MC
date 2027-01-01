@@ -43,6 +43,8 @@ Kumo cerca i runtime di Minecraft, JAVA_HOME e le installazioni più comuni. Se 
 
 ### Tailscale · Partita privata
 
+**Se hai già attivato Apri in rete**, dalla 1.2.1 ti basta avviare il mondo e scegliere **Internet → Tailscale · Privato → Copia invito con versione**. Minecraft ascolta anche sulla LAN. Per interrompere entrambe le connessioni arresta il mondo. Per controllare l'accesso tramite Tailscale separatamente, segui la procedura qui sotto.
+
 1. Installa [Tailscale](https://tailscale.com/download) sul PC host e sui PC dei giocatori. Ciascun amico usa il proprio account. Se non ha già accesso al PC host, apri [Dispositivi Tailscale](https://login.tailscale.com/admin/machines), scegli il PC e usa **Share**. Invia il link privatamente alla persona giusta e attendi che lo accetti. Segui la [guida di Tailscale](https://tailscale.com/docs/features/sharing) e limita l'accesso alla porta TCP del gioco nelle regole di rete, perché condividere il PC può rendere raggiungibili altri servizi.
 2. Sul PC lascia **Apri in rete** disattivato e avvia il mondo. In **Internet → Tailscale · Privato** premi **Rileva rete**, poi **Avvia partita privata**. Se vuoi giocare soltanto in privato, tieni chiusa anche la condivisione Playit.
 3. Premi **Copia invito con versione**. Gli amici incollano l'indirizzo privato completo, ad esempio `100.80.20.10:25565`, in **Minecraft Java → Multigiocatore → Aggiungi server**. Devono tenere attivo Tailscale e usare la stessa versione e le mod richieste. Abilita la lista consentiti e la verifica degli account. Non condividere l'account Tailscale o il codice dell'APK.

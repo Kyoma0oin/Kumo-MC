@@ -54,7 +54,7 @@ class Kumo {
        Directory.CreateDirectory(Path.GetDirectoryName(to));entry.ExtractToFile(to,true);
       }
     }
-    File.WriteAllText(Path.Combine(folder,"ok"),"Kumo 1.2.0");
+    File.WriteAllText(Path.Combine(folder,"ok"),"Kumo 1.2.1");
   }
   return folder;
  }

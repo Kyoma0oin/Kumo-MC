@@ -152,7 +152,8 @@ public class MainActivity extends Activity {
     Toast.makeText(this,"Indirizzo copiato",Toast.LENGTH_SHORT).show();
    });
    button("Invita su Tailscale",true,v->startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,invite),"Invita amici autorizzati")));
-   if(allowed)button("Chiudi partita privata",false,v->new AlertDialog.Builder(this).setMessage("Disconnettere i giocatori entrati tramite Tailscale?").setPositiveButton("Chiudi",(d,i)->call("privateOff","")).setNegativeButton("Annulla",null).show());
+   if(current.optBoolean("lan"))text("LAN e Tailscale attivi. Per chiudere entrambi arresta il server.",14,0xffbcc8d8,7);
+   else if(allowed)button("Chiudi partita privata",false,v->new AlertDialog.Builder(this).setMessage("Disconnettere i giocatori entrati tramite Tailscale?").setPositiveButton("Chiudi",(d,i)->call("privateOff","")).setNegativeButton("Annulla",null).show());
   }else if(!allowed)text("Autorizza il multiplayer Tailscale in App Android sul PC.",14,0xffbcc8d8,7);
   else if(!res.optBoolean("tailnetReady"))text("Connetti il PC a Tailscale.",14,0xffbcc8d8,7);
   else if(!current.optBoolean("online")||current.optBoolean("lan"))text("Sul PC attiva la verifica account e disattiva Apri in rete.",14,0xffbcc8d8,7);
@@ -220,7 +221,7 @@ public class MainActivity extends Activity {
   }else text("Crea il primo mondo sul PC.",19,Color.WHITE,28);
   disconnect();updateButton();scroll.post(()->scroll.scrollTo(0,y));
  }
- private void updateButton(){button("Controlla aggiornamenti · 1.2.0",false,v->updates.check());}
+ private void updateButton(){button("Controlla aggiornamenti · 1.2.1",false,v->updates.check());}
  private void logout(String notice){token="";pin="";prefs.edit().clear().apply();cachedImage=null;cachedKey="";for(String k:new String[]{"miku","natsuki","neru","soul","classic","teto"})new File(getFilesDir(),k+".banner").delete();login(notice);}
  private void disconnect(){button("Scollega questo telefono",false,v->new AlertDialog.Builder(this).setMessage("Rimuovere l’abbinamento? Per collegarti di nuovo servirà un nuovo codice sul PC.").setPositiveButton("Scollega",(d,i)->{if(!busy)call("disconnect","");else Toast.makeText(this,"Attendi la risposta e riprova.",Toast.LENGTH_SHORT).show();}).setNegativeButton("Annulla",null).show());}
  static String fingerprint(X509Certificate certificate)throws Exception{

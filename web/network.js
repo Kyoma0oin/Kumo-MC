@@ -7,11 +7,12 @@ function privatePanel() {
   const current = address
     ? `<p>Invia agli amici questo indirizzo privato. In Minecraft Java scegliete Multigiocatore → Aggiungi server.</p>
  <div class="addressBar row wrap"><strong>${esc(address)}</strong>${btn('copyPrivate', 'Copia indirizzo', 'copy', 'primary')}</div>
- <div class="row wrap">${btn('invitePrivate', 'Copia invito con versione', 'file-text', 'text')}${btn('privateOff', 'Chiudi partita privata', 'square', 'stop')}</div>`
-    : `<p>Gioca con le persone autorizzate sulla tua rete Tailscale, anche da un altro Wi-Fi o con dati mobili. Lascia disattivato “Apri in rete”.</p>
+ <div class="row wrap">${btn('invitePrivate', 'Copia invito con versione', 'file-text', 'text')}${W.lan ? '' : btn('privateOff', 'Chiudi partita privata', 'square', 'stop')}</div>
+ ${W.lan ? '<p class="notice">Apri in rete è attivo. Minecraft accetta connessioni sia dalla LAN sia da Tailscale. Per interromperle arresta il mondo. Per controllare gli ingressi Tailscale separatamente disattiva Apri in rete prima di riavviare.</p>' : ''}`
+    : `<p>Gioca con le persone autorizzate sulla tua rete Tailscale, anche da un altro Wi-Fi o con dati mobili.</p>
  ${ready ? '<p>Tailscale rilevato · ' + esc(D.tailnet[0]) + '</p>' : '<p class="notice">Connetti Tailscale sul PC e premi Rileva rete.</p>'}
- ${W.lan ? '<p class="notice">Il gioco ascolta già su tutte le schede di rete. Per gestire solo Tailscale, ferma il mondo, disattiva “Apri in rete” e riavvia.</p>' : ''}
- <div class="actions wrap">${W.status === 'on' ? btn('privateOn', 'Avvia partita privata', 'shield-check', 'primary', !ready || W.lan ? 'disabled' : '') : controller()}
+ ${W.lan ? '<p class="notice">Apri in rete è attivo. Quando il mondo è online, puoi copiare l’indirizzo Tailscale e continuare a giocare anche in LAN. Per usare solo Tailscale disattiva Apri in rete.</p>' : ''}
+ <div class="actions wrap">${W.status === 'on' ? (W.lan ? '' : btn('privateOn', 'Avvia partita privata', 'shield-check', 'primary', !ready ? 'disabled' : '')) : controller()}
  ${btn('netRefresh', 'Rileva rete', 'refresh-cw', 'soft')}${btn('settings', 'Impostazioni', 'settings', 'text')}</div>`;
   return `<section class="panel shareCard"><div class="row wrap"><h3>${icon('shield-check')}Minecraft Java · Tailscale</h3><span class="status ${address ? 'on' : 'off'}"><i></i>${address ? 'Partita attiva' : 'Non condiviso'}</span></div>
  <div class="shareMain"><h2>${esc(W.name)}</h2>${meta(W)}${current}</div>
@@ -20,7 +21,7 @@ function privatePanel() {
  <section class="panel"><h3>${icon('users')}Invita gli amici</h3>
  <ol class="guide"><li>Installa ${link('https://tailscale.com/download', 'Tailscale')} sui PC che userete per giocare. Ognuno accede con il proprio account.</li>
  <li>Se gli amici non sono già autorizzati, apri ${link('https://login.tailscale.com/admin/machines', 'Dispositivi Tailscale')}, scegli il PC host e usa “Share”. Invia privatamente il link e attendi che lo accettino. ${link('https://tailscale.com/docs/features/sharing', 'Guida alla condivisione')}</li>
- <li>Avvia il mondo, premi “Avvia partita privata” e copia l’invito. Servono la stessa versione Java e le mod richieste.</li></ol>
+ <li>${W.lan ? 'Avvia il mondo e copia l’invito.' : 'Avvia il mondo, premi “Avvia partita privata” e copia l’invito.'} Servono la stessa versione Java e le mod richieste.</li></ol>
  <p>La condivisione del PC su Tailscale può rendere raggiungibili altri servizi. Limita l’accesso alla porta TCP ${W.port} nelle regole di rete. Tieni privati i dati di abbinamento dell’APK.</p></section>`;
 }
 const internetLabels = {
