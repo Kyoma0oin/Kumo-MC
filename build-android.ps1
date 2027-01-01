@@ -22,7 +22,7 @@ $apk=Join-Path $Target "Kumo-Remote.apk"
 Test-ToolResult
 & "$Tools\aapt2.exe" link -I $AndroidJar --manifest "$PSScriptRoot\android\AndroidManifest.xml" "$build\res.zip" -A $assets -o "$build\apk.zip"
 Test-ToolResult
-javac.exe -encoding UTF-8 -source 8 -target 8 -classpath $AndroidJar -d $classes "$PSScriptRoot\android\MainActivity.java"
+javac.exe -encoding UTF-8 -source 8 -target 8 -classpath $AndroidJar -d $classes "$PSScriptRoot\android\MainActivity.java" "$PSScriptRoot\android\Updates.java"
 Test-ToolResult
 jar.exe cf "$build\app.jar" -C $classes .
 Test-ToolResult

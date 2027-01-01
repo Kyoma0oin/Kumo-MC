@@ -54,7 +54,7 @@ class Kumo {
        Directory.CreateDirectory(Path.GetDirectoryName(to));entry.ExtractToFile(to,true);
       }
     }
-    File.WriteAllText(Path.Combine(folder,"ok"),"Kumo 1.1.0");
+    File.WriteAllText(Path.Combine(folder,"ok"),"Kumo 1.2.0");
   }
   return folder;
  }
@@ -73,6 +73,8 @@ class Kumo {
    proc.RedirectStandardOutput=true;proc.RedirectStandardError=true;proc.RedirectStandardInput=true;proc.StandardOutputEncoding=Encoding.UTF8;
    proc.EnvironmentVariables["KUMO_TRAY"]="1";proc.EnvironmentVariables["KUMO_PORT"]="17435";
    proc.EnvironmentVariables["KUMO_HOME"]=Path.Combine(home,"Dati");
+   proc.EnvironmentVariables["KUMO_EXE"]=Application.ExecutablePath;
+   proc.EnvironmentVariables["KUMO_PARENT"]=Process.GetCurrentProcess().Id.ToString();
    var menu=new ContextMenuStrip();
    menu.Items.Add("Apri Kumo",null,(s,e)=>Signal("open"));
    menu.Items.Add("Cartella dati",null,(s,e)=>Process.Start("explorer.exe","\""+Path.Combine(home,"Dati")+"\""));

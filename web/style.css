@@ -1336,6 +1336,29 @@ body.noart .worlds .picture,
     margin-bottom: 14px;
   }
 }
+.updateLink {
+  color: var(--muted);
+  font-size: 12px;
+  padding: 7px 4px;
+  gap: 7px;
+}
+.updateLink:hover {
+  color: var(--accent);
+}
+.adminPanel {
+  margin: 18px 0;
+}
+.adminPanel code,
+#adminInfo code {
+  color: var(--accent);
+}
+#grantAdmin {
+  margin-top: 16px;
+}
+#grantAdmin input {
+  flex: 1;
+  min-width: 145px;
+}
 .local.publicHost {
   display: flex;
   color: var(--accent);

@@ -18,6 +18,9 @@ Dati/
 kumo.json
 mobile.json
 remote-device.json
+banner/
+*.bak
+*.tmp
 playit/
 servers.dat*
 eula.txt

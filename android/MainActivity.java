@@ -20,6 +20,9 @@ import org.json.*;
 public class MainActivity extends Activity {
  private final Handler timer=new Handler(Looper.getMainLooper());
  private SharedPreferences prefs;
+ private Updates updates;
+ private Bitmap cachedImage;
+ private String cachedKey="";
  private String ip="",pin="",token="",selected="",theme="miku",signature="";
  private boolean active,busy,showing=false;
  private int accent=0xff50e5d1,bg=0xff0b1018,card=0xff15212d,radius=14;
@@ -57,12 +60,46 @@ public class MainActivity extends Activity {
   text(motif+"   KUMO    /    REMOTE",13,accent,2).setLetterSpacing(.11f);
   message=text("",13,0xffacbfcd,6);
  }
+ private boolean validTheme(String k){return k.matches("miku|natsuki|neru|soul|classic|teto");}
+ private void syncBanner(JSONObject res){
+  try{
+   String k=res.optString("theme"),hash=res.optString("bannerHash");
+   if(!validTheme(k)||!hash.matches("[a-f0-9]{64}"))return;
+   File file=new File(getFilesDir(),k+".banner");
+   if(file.isFile()&&hash.equals(prefs.getString("hash-"+k,"")))return;
+   JSONObject picture=request("banner","");
+   if(!hash.equals(picture.optString("hash")))return;
+   String image=picture.getString("image");
+   if(image.length()>3000000)return;
+   byte[] bytes=android.util.Base64.decode(image.substring(image.indexOf(',')+1),android.util.Base64.DEFAULT);
+   File tmp=new File(getFilesDir(),k+".tmp");
+   try(FileOutputStream stream=new FileOutputStream(tmp)){stream.write(bytes);}
+   if(tmp.renameTo(file))prefs.edit().putString("hash-"+k,hash).apply();
+  }catch(Exception ignored){}
+ }
  private void banner(){
-   try(InputStream f=getAssets().open(theme+".jpg")){
-    BitmapFactory.Options options=new BitmapFactory.Options();
-    options.inSampleSize="miku".equals(theme)?4:1;
-    ImageView img=new ImageView(this);img.setImageBitmap(BitmapFactory.decodeStream(f,null,options));img.setScaleType(ImageView.ScaleType.CENTER_CROP);img.setBackground(shape(card,radius));img.setClipToOutline(true);add(img,18);img.getLayoutParams().height=dp(126);
+  if(!validTheme(theme))return;
+  String key=theme+prefs.getString("hash-"+theme,"");
+  if(!cachedKey.equals(key)){
+   cachedKey=key;cachedImage=null;
+   File file=new File(getFilesDir(),theme+".banner");
+   boolean local=file.isFile()&&prefs.contains("hash-"+theme);
+   BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;
+   try{
+    for(int pass=0;pass<2;pass++){
+      try(InputStream in=local?new FileInputStream(file):getAssets().open(theme+".jpg")){
+       cachedImage=BitmapFactory.decodeStream(in,null,opts);
+      }
+      if(pass==0){
+       if(opts.outWidth<=0||opts.outHeight<=0||Math.max(opts.outWidth,opts.outHeight)>32000)return;
+       opts.inSampleSize=1;opts.inJustDecodeBounds=false;
+       while(opts.outWidth/opts.inSampleSize>1440||opts.outHeight/opts.inSampleSize>1000)opts.inSampleSize*=2;
+      }
+    }
    }catch(IOException ignored){}
+  }
+  if(cachedImage==null)return;
+  ImageView img=new ImageView(this);img.setImageBitmap(cachedImage);img.setScaleType(ImageView.ScaleType.CENTER_CROP);img.setBackground(shape(card,radius));img.setClipToOutline(true);add(img,18);img.getLayoutParams().height=dp(126);
  }
  private boolean privateIP(String value){
   if(!value.matches("\\d{1,3}(\\.\\d{1,3}){3}"))return false;
@@ -100,6 +137,26 @@ public class MainActivity extends Activity {
   });
   button("Incolla dati privati",false,v->pastePair());
   button("Scarica Tailscale",false,v->vpn());
+  updateButton();
+ }
+ private void privateLink(JSONObject res,JSONObject current,String state)throws Exception{
+  if(!state.equals("on"))return;
+  String address=current.optString("privateAddress","");
+  boolean allowed=res.optBoolean("canPrivate");
+  text("Multiplayer · Tailscale",18,Color.WHITE,20);
+  if(!address.isEmpty()){
+   text(address,17,accent,7).setTextIsSelectable(true);
+   String invite=current.getString("name")+" · Tailscale · Minecraft Java "+current.getString("version")+" · "+current.getString("loader")+"\n"+address;
+   button("Copia indirizzo privato",false,v->{
+    ((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Minecraft Java · Tailscale",address));
+    Toast.makeText(this,"Indirizzo copiato",Toast.LENGTH_SHORT).show();
+   });
+   button("Invita su Tailscale",true,v->startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,invite),"Invita amici autorizzati")));
+   if(allowed)button("Chiudi partita privata",false,v->new AlertDialog.Builder(this).setMessage("Disconnettere i giocatori entrati tramite Tailscale?").setPositiveButton("Chiudi",(d,i)->call("privateOff","")).setNegativeButton("Annulla",null).show());
+  }else if(!allowed)text("Autorizza il multiplayer Tailscale in App Android sul PC.",14,0xffbcc8d8,7);
+  else if(!res.optBoolean("tailnetReady"))text("Connetti il PC a Tailscale.",14,0xffbcc8d8,7);
+  else if(!current.optBoolean("online")||current.optBoolean("lan"))text("Sul PC attiva la verifica account e disattiva Apri in rete.",14,0xffbcc8d8,7);
+  else button("Avvia partita privata",false,v->new AlertDialog.Builder(this).setMessage("Consentire l’ingresso ai dispositivi autorizzati su Tailscale? La condivisione Playit resta indipendente.").setPositiveButton("Avvia",(d,i)->call("privateOn","")).setNegativeButton("Annulla",null).show());
  }
  private void publicLink(JSONObject res,JSONObject current,String state)throws Exception{
   String address=current.optString("publicAddress","");
@@ -146,6 +203,7 @@ public class MainActivity extends Activity {
     if(people.length()>0)text(people.join(", ").replace("\"",""),14,Color.WHITE,4);
     if(state.equals("off")||state.equals("error"))button("▶   Avvia server",true,v->call("start",""));
     if(state.equals("on")||state.equals("starting"))button("■   Arresta server",true,v->new AlertDialog.Builder(this).setMessage("Arrestare il server e salvare il mondo?").setPositiveButton("Arresta",(d,i)->call("stop","")).setNegativeButton("Annulla",null).show());
+    privateLink(res,current,state);
     publicLink(res,current,state);
     chat=null;if(state.equals("on")){
      chat=input("Messaggio ai giocatori",InputType.TYPE_CLASS_TEXT);
@@ -160,9 +218,10 @@ public class MainActivity extends Activity {
     JSONArray logs=current.getJSONArray("logs");StringBuilder out=new StringBuilder();for(int i=Math.max(0,logs.length()-10);i<logs.length();i++)out.append(logs.getString(i)).append("\n");
     TextView log=text(out.length()==0?"Nessun evento":out.toString().trim(),12,0xffc7d9de,9);log.setTypeface(Typeface.MONOSPACE);log.setBackground(shape(card,radius));log.setPadding(dp(12),dp(12),dp(12),dp(12));
   }else text("Crea il primo mondo sul PC.",19,Color.WHITE,28);
-  disconnect();scroll.post(()->scroll.scrollTo(0,y));
+  disconnect();updateButton();scroll.post(()->scroll.scrollTo(0,y));
  }
- private void logout(String notice){token="";pin="";prefs.edit().clear().apply();login(notice);}
+ private void updateButton(){button("Controlla aggiornamenti · 1.2.0",false,v->updates.check());}
+ private void logout(String notice){token="";pin="";prefs.edit().clear().apply();cachedImage=null;cachedKey="";for(String k:new String[]{"miku","natsuki","neru","soul","classic","teto"})new File(getFilesDir(),k+".banner").delete();login(notice);}
  private void disconnect(){button("Scollega questo telefono",false,v->new AlertDialog.Builder(this).setMessage("Rimuovere l’abbinamento? Per collegarti di nuovo servirà un nuovo codice sul PC.").setPositiveButton("Scollega",(d,i)->{if(!busy)call("disconnect","");else Toast.makeText(this,"Attendi la risposta e riprova.",Toast.LENGTH_SHORT).show();}).setNegativeButton("Annulla",null).show());}
  static String fingerprint(X509Certificate certificate)throws Exception{
   byte[] bytes=MessageDigest.getInstance("SHA-256").digest(certificate.getEncoded());StringBuilder s=new StringBuilder();for(byte b:bytes)s.append(String.format(Locale.ROOT,"%02X",b&255));return s.toString();
@@ -194,6 +253,7 @@ public class MainActivity extends Activity {
   new Thread(()->{
    try{
     JSONObject response=request(action,value);
+    if(response.has("worlds")){syncBanner(response);prefs.edit().putString("tema",response.optString("theme","miku")).apply();}
     runOnUiThread(()->{
      busy=false;if(isFinishing()||isDestroyed())return;
      try{
@@ -210,10 +270,11 @@ public class MainActivity extends Activity {
  }
  public void onCreate(Bundle b){
   super.onCreate(b);prefs=getSharedPreferences("kumo",MODE_PRIVATE);ip=prefs.getString("ip","");pin=prefs.getString("pin","");token=prefs.getString("token","");
+  updates=new Updates(this);colors(prefs.getString("tema","miku"));
   scroll=new ScrollView(this);page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(22),dp(24),dp(22),dp(32));scroll.addView(page);scroll.setFillViewport(true);
   scroll.setOnApplyWindowInsetsListener((v,i)->{v.setPadding(0,i.getSystemWindowInsetTop(),0,i.getSystemWindowInsetBottom());return i;});setContentView(scroll);
-  if(token.isEmpty())login("Minecraft Java   •   LAN e Tailscale");else{header();message.setText("Connessione a "+ip);disconnect();}
+  if(token.isEmpty())login("Minecraft Java   •   LAN e Tailscale");else{header();message.setText("Connessione a "+ip);banner();disconnect();updateButton();}
  }
- protected void onResume(){super.onResume();active=true;timer.post(tick);}
+ protected void onResume(){super.onResume();active=true;timer.post(tick);updates.resume();}
  protected void onPause(){super.onPause();active=false;timer.removeCallbacks(tick);}
 }

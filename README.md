@@ -4,7 +4,11 @@ Gestore locale per server Minecraft Java Edition su Windows x64, con interfaccia
 
 **[Scarica Kumo per Windows](https://github.com/Kyoma0oin/Kumo-MC/releases/latest/download/Kumo.exe)** · **[Scarica Kumo Remote per Android](https://github.com/Kyoma0oin/Kumo-MC/releases/latest/download/Kumo-Remote.apk)** · [Release e checksum](https://github.com/Kyoma0oin/Kumo-MC/releases/latest)
 
-**Aggiornamento dalla 1.0** · Arresta i mondi, scegli **Esci da Kumo**, conserva una copia dei salvataggi e avvia il nuovo EXE. L'APK si installa sopra la versione precedente. Per gestire il PC da fuori casa crea un nuovo abbinamento con l'indirizzo Tailscale.
+## Aggiornamenti
+
+**Dalla versione 1.2.0** apri **Aggiorna** in basso a sinistra su Windows. Kumo controlla l'ultima release stabile di questo repository. Se ne trova una più recente, ferma i mondi e premi **Scarica e aggiorna**. L'app verifica dimensione e SHA-256 del file indicati da GitHub, conserva l'EXE precedente con estensione `.bak` e si riapre. La cartella deve essere scrivibile. In caso di difficoltà controlla `errore-aggiornamento.txt` nella cartella dati.
+
+Su Android premi **Controlla aggiornamenti** e conferma l'installazione quando Android lo richiede. Per passare da 1.0 o 1.1 occorre installare la 1.2 una prima volta. Su Windows arresta i mondi, scegli **Esci da Kumo** e sostituisci l'EXE. Su Android installa l'APK sopra quello precedente. Conserva una copia dei salvataggi importanti.
 
 ## Primo mondo
 
@@ -14,6 +18,14 @@ Gestore locale per server Minecraft Java Edition su Windows x64, con interfaccia
 4. Attendi **Online**. L'app Windows invia una notifica e può riprodurre il suono di sistema. Se necessario, controlla il volume e le notifiche Windows. Il grafico mostra CPU e RAM totali del PC.
 5. Con il gioco chiuso scegli **Gioca**. Puoi registrare nome e indirizzo in `.minecraft/servers.dat` prima di aprire il launcher rilevato. Viene creata una copia del file esistente. Kumo non gestisce password, account o profili del launcher. Se il profilo usa una cartella diversa, scegli **Multigiocatore → Aggiungi server** e inserisci `127.0.0.1:25565` o la porta configurata.
 6. Usa **Arresta server** e attendi **Spento** prima di uscire. La X chiude solo la finestra. Per riaprirla fai doppio clic sull'icona nella barra di sistema o su Kumo.exe. Per terminare il gestore usa **Esci**.
+
+### Abilitare i comandi in gioco
+
+1. In **Nuovo mondo** o in **Impostazioni → Comandi amministratore** attiva **Abilita comandi admin**, inserisci i nomi Minecraft separati da virgole e salva. Quando un giocatore scelto entra, Kumo chiede al server di assegnargli i permessi di [operatore Java](https://minecraft.wiki/w/Commands/op). Minecraft li conserva in `ops.json` per quel mondo.
+2. Con il server già online puoi usare **Giocatori → Abilita comandi**. Se il giocatore è connesso l'assegnazione è immediata. Nella stessa schermata puoi annullare una richiesta in attesa o revocare i permessi. Disattivare l'interruttore nelle impostazioni e salvare revoca tutti gli operatori elencati. Prima di modificare `ops.json` a server spento Kumo ne conserva una copia in `ops.json.kumo.bak`.
+3. Nella chat del gioco prova `/gamemode creative` e `/gamemode survival`. Se vuoi solo cambiare la modalità di un giocatore online usa **Giocatori → Creativa** o **Sopravvivenza**. Questi due pulsanti non assegnano permessi di amministrazione.
+
+I comandi disponibili dipendono dal livello OP del server e dalle mod. Con la configurazione standard un operatore può anche concedere altri permessi e arrestare il server. Usa nomi fidati e mantieni attiva la verifica account. **Blocchi di comando** è un'impostazione indipendente.
 
 ### Versioni e Java
 
@@ -29,8 +41,19 @@ Kumo cerca i runtime di Minecraft, JAVA_HOME e le installazioni più comuni. Se 
 
 ## Giocare da reti diverse, anche in 4G e 5G
 
+### Tailscale · Partita privata
+
+1. Installa [Tailscale](https://tailscale.com/download) sul PC host e sui PC dei giocatori. Ciascun amico usa il proprio account. Se non ha già accesso al PC host, apri [Dispositivi Tailscale](https://login.tailscale.com/admin/machines), scegli il PC e usa **Share**. Invia il link privatamente alla persona giusta e attendi che lo accetti. Segui la [guida di Tailscale](https://tailscale.com/docs/features/sharing) e limita l'accesso alla porta TCP del gioco nelle regole di rete, perché condividere il PC può rendere raggiungibili altri servizi.
+2. Sul PC lascia **Apri in rete** disattivato e avvia il mondo. In **Internet → Tailscale · Privato** premi **Rileva rete**, poi **Avvia partita privata**. Se vuoi giocare soltanto in privato, tieni chiusa anche la condivisione Playit.
+3. Premi **Copia invito con versione**. Gli amici incollano l'indirizzo privato completo, ad esempio `100.80.20.10:25565`, in **Minecraft Java → Multigiocatore → Aggiungi server**. Devono tenere attivo Tailscale e usare la stessa versione e le mod richieste. Abilita la lista consentiti e la verifica degli account. Non condividere l'account Tailscale o il codice dell'APK.
+4. **Chiudi partita privata** interrompe le connessioni di gioco via Tailscale. L'arresto del server e la perdita dell'interfaccia di rete chiudono la partita. Per rimuovere l'accesso al PC revoca anche la condivisione nella console di Tailscale.
+
+Puoi gestire la partita privata anche da Android. Al momento dell'abbinamento attiva **Permetti il multiplayer Tailscale dal telefono** sul PC. Il permesso per Playit è separato. Per un telefono già abbinato occorre sostituire l'abbinamento per concedere il nuovo permesso.
+
+### Playit · Indirizzo pubblico
+
 1. Lascia **Apri in rete** disattivato se usi solo Playit. Mantieni la verifica degli account attiva. Per limitare l'ingresso agli amici abilita la lista consentiti e aggiungi i loro nomi in **Giocatori**.
-2. Sul PC vai in **Internet → Collega Playit → Continua**. Al primo uso Kumo scarica il [client Windows di Playit 2.1.1](https://github.com/playit-cloud/playit-agent/releases/tag/v2.1.1) e ne verifica l'impronta SHA-256. Apri **Apri Playit e autorizza**, accedi al tuo account Playit e conferma l'associazione di un agente dedicato. Il link è personale e scade dopo cinque minuti.
+2. Sul PC vai in **Internet → Playit · Pubblico → Collega Playit → Continua**. Al primo uso Kumo scarica il [client Windows di Playit 2.1.1](https://github.com/playit-cloud/playit-agent/releases/tag/v2.1.1) e ne verifica l'impronta SHA-256. Premi **Apri Playit e autorizza**, accedi al tuo account Playit e conferma l'associazione di un agente dedicato. Il link è personale e scade dopo cinque minuti.
 3. Torna in Kumo, avvia il mondo e attendi **Online**. In **Internet** premi **Rendi server accessibile online** e conferma. Kumo prova a creare il tunnel Minecraft Java. Il traffico di gioco passa attraverso [Playit](https://playit.gg/). Si applicano le [condizioni](https://playit.gg/terms/) e l'[informativa privacy](https://playit.gg/privacy-policy/) del servizio.
 4. Quando compare l'indirizzo pubblico premi **Copia invito con versione**. Gli amici incollano solo l'indirizzo, inclusa l'eventuale porta, in **Minecraft Java → Multigiocatore → Aggiungi server**. Devono usare la versione e le mod compatibili. Per giocare bastano Minecraft Java e una rete che consenta il traffico di gioco. Gli amici possono usare un altro Wi-Fi o un hotspot mobile senza installare Kumo, Playit o Tailscale. L'app Minecraft Bedrock per Android non è un client Java.
 5. **Chiudi condivisione** disconnette chi è entrato tramite Playit. Arrestando il mondo si chiude anche il collegamento. Kumo condivide un solo mondo alla volta e può riutilizzare lo stesso indirizzo per mondi diversi. Chi conosce un vecchio invito può provare a rientrare. Per revocare l'indirizzo elimina il tunnel anche dalla [dashboard Playit](https://playit.gg/account/tunnels).
@@ -54,7 +77,8 @@ La verifica account Microsoft è attiva per impostazione iniziale. La disattivaz
 - **Contenuti → Esplora** filtra il catalogo [Modrinth](https://docs.modrinth.com/api/operations/searchprojects/) per versione e, nel caso delle mod, loader. I progetti solo client vanno installati nel gioco. Controlla le dipendenze richieste e aggiungile separatamente.
 - [CurseForge](https://docs.curseforge.com/rest-api/) consente la ricerca e i download integrati con una propria chiave API. Inseriscila nel pulsante **Chiave CurseForge**. Resta in memoria per la sessione. Senza chiave, apri la ricerca sul sito e importa i file autorizzati. Altri collegamenti portano a Planet Minecraft, Minecraft Maps e MCPEDL.
 - Sono supportati mod JAR, datapack ZIP di Java, mappe ZIP con `level.dat`, texture e pacchetti risorse. Un pacchetto da catalogo può essere proposto ai giocatori tramite HTTPS. Per un archivio locale usa **Installati → Copia nel client** oppure fornisci un URL HTTPS in Impostazioni. Gli add-on Bedrock richiedono Bedrock e non sono eseguibili su Java.
-- Per i modpack usa un mondo nuovo con versione e loader corrispondenti. Sono previsti ZIP per server con cartella mods, [file .mrpack](https://support.modrinth.com/en/articles/8802351-modrinth-modpack-format-mrpack) con download Modrinth e manifest CurseForge con chiave. Non tutti i pack sono automatizzabili. Verifica mod solo client, dipendenze e istruzioni degli autori. Il limite di importazione è 1 GB per archivio e 4 GB estratti. Le mod possono eseguire codice sul PC. Usa solo file affidabili.
+- Per i modpack usa un mondo nuovo con versione e loader corrispondenti. Sono previsti ZIP per server con cartella mods, [file .mrpack](https://support.modrinth.com/en/articles/8802351-modrinth-modpack-format-mrpack) con download Modrinth e manifest CurseForge con chiave. Non tutti i pack sono automatizzabili. Verifica mod solo client, dipendenze e istruzioni degli autori. Le mod possono eseguire codice sul PC. Usa solo file affidabili.
+- **Modpack fino a 10 GB** sia per l'archivio sia per il totale dei file estratti e dei componenti scaricati dal manifest. Il limite è inclusivo e corrisponde a 10.737.418.240 byte. Lascia spazio per l'archivio, l'estrazione temporanea e il backup del mondo. Le altre categorie mantengono il limite di 1 GB per file e le mappe quello di 4 GB estratti.
 - Scegli seed e tipo di terreno prima di generare la mappa. Il bioma singolo usa un datapack. Alcune combinazioni dipendono dalla versione. Seleziona solo biomi già disponibili nella tua versione. Le regole di gioco gestite da Kumo vengono riapplicate a ogni avvio.
 - Per cambiare versione, loader o mappa, ferma prima il server. Kumo crea un backup prima di sostituire una mappa, installare un modpack o cambiare versione o loader di un mondo generato. Evita il downgrade dei salvataggi.
 
@@ -76,7 +100,9 @@ Il pannello PC usa solo `127.0.0.1:17435`. L'APK usa HTTPS con verifica dell'imp
 
 ### Temi
 
-Miku, Natsuki, Teto, Neru, Femme Soul e Classico cambiano colori, forme e controlli. Android segue il tema selezionato sul PC. L'edizione pubblica usa il simbolo Kumo. Per aggiungere un banner personale usa **Aspetto → Scegli immagine**. I banner personalizzati del browser restano sul PC. Il codice e i pacchetti pubblici non contengono illustrazioni di terzi.
+Miku, Natsuki, Teto, Neru, Femme Soul e Classico cambiano colori, forme e controlli. I banner sono conservati in `%LOCALAPPDATA%\Kumo\Dati\banner` separatamente dall'EXE e dal browser. Kumo recupera i sei originali dalle installazioni precedenti e importa le personalizzazioni ancora disponibili nel profilo del browser.
+
+Se mancano immagini scegli **Aspetto → Installa i banner principali**. Il [catalogo dei sei banner](lib/banners.json) contiene i collegamenti originali e le impronte SHA-256. I file vengono scaricati da Pinterest su richiesta e restano disponibili offline. Le immagini appartengono ai rispettivi autori e non vengono incluse nei pacchetti pubblici. Se un link non è più disponibile, usa **Scegli immagine** per aggiungere un tuo JPG, PNG o WebP fino a 2 MB. **Ripristina** rimuove solo la personalizzazione del tema selezionato. Il telefono abbinato riceve il banner attivo dal PC e lo conserva nei dati dell'app fino alla disconnessione dell'account locale.
 
 ## Sviluppo su Windows
 

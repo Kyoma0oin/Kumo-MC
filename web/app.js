@@ -128,8 +128,45 @@ const controller = () =>
         'stop',
         W.status === 'stopping' || W.status === 'busy' ? 'disabled' : '',
       );
+const pictures = {};
 function picture(k) {
-  return localStorage.getItem('pic-' + k) || (D.art?.includes(k) ? '/' + k + '.jpg' : '/mark.svg');
+  return pictures[k]?.image || '/mark.svg';
+}
+let syncingPictures;
+async function loadPictures(art) {
+  if (syncingPictures) await syncingPictures;
+  syncingPictures = (async () => {
+    for (const [k, meta] of Object.entries(art)) {
+      const key = 'pic-' + k,
+        old = localStorage.getItem(key);
+      if (old && !meta.custom && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(old)) {
+        try {
+          const blob = Uint8Array.from(atob(old.split(',')[1]), (c) => c.charCodeAt(0));
+          await net('/banner?theme=' + k, blob);
+          localStorage.removeItem(key);
+          meta.custom = true;
+          meta.hash = 'migrated';
+        } catch {
+          pictures[k] = { image: old };
+          continue;
+        }
+      }
+      if (!meta.hash) delete pictures[k];
+      else if (pictures[k]?.hash !== meta.hash) {
+        try {
+          pictures[k] = await api('getBanner', { theme: k });
+          meta.hash = pictures[k]?.hash || '';
+        } catch {
+          delete pictures[k];
+        }
+      }
+    }
+  })();
+  try {
+    await syncingPictures;
+  } finally {
+    syncingPictures = null;
+  }
 }
 function theme() {
   const t = D.theme;
@@ -158,14 +195,14 @@ function sidebar() {
  ${W ? `<button class="switcher" data-do="switch"><span class="thumb">${icon('box', 20)}</span><span class="cut"><b>${esc(W.name)}</b><em>${loaders[W.loader]} · ${W.version}</em></span>${icon('chevrons-up-down', 16)}</button>` : ''}
  <nav>${items}</nav><div class="push"></div>
  <button class="persona" data-do="nav" data-tab="themes"><span class="avatar"></span><span><em>Tema attivo</em><b>${t[0]}</b></span>${icon(t[1], 20)}</button>
- <div class="row bottom"><span>${icon('monitor', 15)} Kumo 1.1</span>${mini('quit', 'Esci da Kumo', 'power')}</div>`;
+ <div class="row bottom">${btn('update', 'Aggiorna · ' + esc(D.version), 'download', 'updateLink', 'title="Controlla aggiornamenti"')}${mini('quit', 'Esci da Kumo', 'power')}</div>`;
 }
 function head() {
   el('head').innerHTML =
     `<div class="actions">${btn('menu', '', 'menu', 'compact', 'aria-label="Menu"')}<h1>${nav[tab][0]}</h1></div><div class="actions"><span id="hostStatus" role="status" class="local"></span>${mini('sound', D.sound ? 'Disattiva suono' : 'Attiva suono', D.sound ? 'volume-2' : 'volume-x')}${btn('create', '<span>Nuovo mondo</span>', 'plus', 'new', 'aria-label="Nuovo mondo"')}</div>`;
 }
 function go(next) {
-  if (next === 'mobile') api('refreshNetwork').catch(() => {});
+  if (next === 'mobile' || next === 'internet') api('refreshNetwork').catch(() => {});
   tab = next;
   filter = '';
   document.body.classList.remove('drawer');
@@ -250,14 +287,15 @@ function graph() {
 }
 function live() {
   const flag = el('hostStatus');
-  const publicId = D.internet.address ? D.internet.world : '';
-  if (flag && flag.dataset.world !== publicId) {
+  const publicId = D.internet.address ? D.internet.world : D.worlds.find((w) => w.privateAddress)?.id || '';
+  if (flag && flag.dataset.world !== publicId + D.internet.address) {
     const shared = D.worlds.find((w) => w.id === publicId);
-    flag.dataset.world = publicId;
+    flag.dataset.world = publicId + D.internet.address;
     flag.classList.toggle('publicHost', !!shared);
     flag.title = shared ? 'Condivisione Internet · ' + shared.name : 'Server ospitato su questo PC';
     flag.innerHTML = shared
-      ? icon('globe', 16) + '<span>Playit attivo</span>'
+      ? icon('globe', 16) +
+        (D.internet.address ? '<span>Playit attivo</span>' : '<span>Tailscale attivo</span>')
       : icon('monitor', 16) + ' Host locale';
   }
   if (el('playitTime'))
@@ -315,6 +353,11 @@ async function sync(force = false) {
   const current = ++serial,
     old = D;
   let data = await api('state');
+  if (!old || JSON.stringify(old.art) !== JSON.stringify(data.art)) {
+    await loadPictures(data.art);
+    activeTheme = '';
+    force = true;
+  }
   if (current !== serial) return;
   D = data;
   W = D.worlds.find((w) => w.id === id) || D.worlds[0];
@@ -332,7 +375,11 @@ async function sync(force = false) {
   )
     force = true;
   const status =
-    D.worlds.map((w) => w.id + w.status + w.players.join(',')).join('/') + JSON.stringify(D.internet);
+    D.worlds
+      .map((w) => w.id + w.status + w.privateAddress + w.players.join(',') + JSON.stringify(w.operators))
+      .join('/') +
+    JSON.stringify(D.internet) +
+    D.tailnet.join(',');
   if (old)
     for (let w of D.worlds) {
       const prev = old.worlds.find((x) => x.id === w.id)?.status;

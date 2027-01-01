@@ -24,15 +24,21 @@ const s = require('./lib/server'),
   c = require('./lib/content'),
   mobile = require('./lib/mobile');
 const tailnet = require('./lib/tailnet');
+const operators = require('./lib/operators');
+const updater = require('./lib/update');
 const internet = require('./lib/playit').manager(s);
+const privateGame = require('./lib/private-game').manager(s);
+s.events.on('stopped', (w) => privateGame.stop(w));
 s.events.on('stopped', internet.stopped);
-mobile.connectGame(internet);
+mobile.connectGame(internet, privateGame);
 process.once('exit', () => internet.end());
 const token = crypto.randomBytes(32).toString('hex'),
   port = Number(process.env.KUMO_PORT || 17435),
   host = '127.0.0.1:' + port,
   web = join(__dirname, 'web');
-const themes = ['miku', 'natsuki', 'teto', 'neru', 'soul', 'classic'];
+const { themes, library } = require('./lib/banners');
+const banners = library(root, web);
+mobile.connectBanners(banners);
 const total = os.totalmem(),
   history = [];
 const cpu = () =>
@@ -57,7 +63,9 @@ const runtimes = Object.keys(s.javas()),
 function view(id) {
   return {
     theme: db.theme,
-    art: themes.filter((k) => fs.existsSync(join(web, k + '.jpg'))),
+    version: updater.version,
+    canUpdate: updater.enabled(),
+    art: banners.info(),
     eula: db.eula,
     sound: db.sound,
     cf: c.hasKey(),
@@ -74,6 +82,8 @@ function view(id) {
       const st = s.state(w);
       return {
         ...w,
+        ...operators.view(w),
+        privateAddress: privateGame.address(w),
         generated: generated(w),
         java: s.major(w.version),
         status: st.status,
@@ -88,11 +98,35 @@ function notifyOpen() {
   process.stdout.write(JSON.stringify({ event: 'open', url: 'http://' + host + '/#' + token }) + '\n');
 }
 async function action(b, req) {
+  if (updater.busy()) check(b.action === 'state', 'Attendi la fine dell’aggiornamento.');
   switch (b.action) {
+    case 'checkUpdate': {
+      const info = await updater.latest();
+      return info ? { tag: info.tag, size: info.size } : null;
+    }
+    case 'installUpdate':
+      return updater.install(
+        b.tag,
+        () => db.worlds.every((w) => ['off', 'error'].includes(s.state(w).status)) && !internet.info().world,
+        () => {
+          mobile.close(false);
+          setTimeout(() => process.exit(0), 450);
+        },
+      );
     case 'state':
       return view(b.id);
-    case 'create':
-      return make(b.data);
+    case 'getBanner':
+      return banners.get(b.theme);
+    case 'resetBanner':
+      return banners.reset(b.theme);
+    case 'installBanners':
+      return banners.install();
+    case 'create': {
+      const desired = operators.names(b.operators ?? []);
+      const w = make(b.data);
+      if (desired.length) operators.configure(w, desired);
+      return w;
+    }
     case 'versions':
       return (await manifests()).map((x) => x.id);
     case 'accept':
@@ -113,7 +147,7 @@ async function action(b, req) {
       c.setKey(b.key);
       return;
     case 'pair':
-      return mobile.enable(b.ip, { remember: b.remember, share: b.share });
+      return mobile.enable(b.ip, { remember: b.remember, share: b.share, privateGame: b.privateGame });
     case 'playitLink':
       return internet.begin(null, { manual: b.manual === true });
     case 'playitOff':
@@ -138,6 +172,10 @@ async function action(b, req) {
   switch (b.action) {
     case 'playitOn':
       return internet.begin(w, { offline: b.offline === true, manual: b.manual === true });
+    case 'privateOn':
+      return privateGame.start(w, { ip: b.ip, offline: b.offline === true });
+    case 'privateOff':
+      return privateGame.stop(w);
     case 'save': {
       s.idle(w);
       const edited = validate(b.data);
@@ -146,6 +184,7 @@ async function action(b, req) {
           check(w[k] === edited[k], 'Il terreno esiste già. Crea un nuovo mondo.');
       if (generated(w) && (edited.version !== w.version || edited.loader !== w.loader))
         await s.edit(w, () => c.backup(w));
+      if (b.operators !== undefined) operators.configure(w, b.operators, b.previousOperators);
       Object.assign(w, edited);
       persist();
       return;
@@ -168,6 +207,8 @@ async function action(b, req) {
       return s.stop(w);
     case 'command':
       return s.command(w, b.cmd);
+    case 'operator':
+      return operators.change(w, b.player, b.enable, s);
     case 'launch':
       return s.launch(w, b);
     case 'search':
@@ -195,7 +236,7 @@ const types = {
   jpg: 'image/jpeg',
   webp: 'image/webp',
 };
-const server = http.createServer({ requestTimeout: 600000 }, async (req, res) => {
+const server = http.createServer({ requestTimeout: 6 * 3600000, headersTimeout: 60000 }, async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader(
@@ -232,6 +273,12 @@ const server = http.createServer({ requestTimeout: 600000 }, async (req, res) =>
       'Sessione scaduta. Riapri Kumo dalla barra di Windows.',
     );
     let b;
+    if (url.pathname === '/banner') {
+      await banners.put(url.searchParams.get('theme'), req);
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ value: true }));
+      return;
+    }
     if (url.pathname === '/upload') b = { ...Object.fromEntries(url.searchParams), action: 'upload' };
     else {
       check(url.pathname === '/api', 'Percorso non valido');
@@ -245,7 +292,7 @@ const server = http.createServer({ requestTimeout: 600000 }, async (req, res) =>
     }
     const value = await action(b, req);
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ value: value ?? true }));
+    res.end(JSON.stringify({ value: value === undefined ? true : value }));
   } catch (e) {
     if (!res.headersSent) {
       res.writeHead(400, { 'Content-Type': 'application/json' });
@@ -262,11 +309,12 @@ server.listen(port, '127.0.0.1', () => {
   tailnet.refresh();
   mobile.restore();
   setInterval(() => {
-    if (mobile.info().saved) {
+    if (mobile.info().saved || privateGame.any()) {
       tailnet.refresh();
       mobile.restore();
     }
   }, 15000).unref();
+  setInterval(privateGame.checkNetwork, 2500).unref();
 });
 if (process.env.KUMO_TRAY)
   require('node:readline')
@@ -274,7 +322,8 @@ if (process.env.KUMO_TRAY)
     .on('line', (line) => {
       if (line === 'open') notifyOpen();
       if (line === 'exit') {
-        if (db.worlds.every((w) => ['off', 'error'].includes(s.state(w).status))) process.exit(0);
+        if (!updater.busy() && db.worlds.every((w) => ['off', 'error'].includes(s.state(w).status)))
+          process.exit(0);
         else process.stdout.write(JSON.stringify({ event: 'busy' }) + '\n');
       }
     });

@@ -1,5 +1,28 @@
 'use strict';
 let mobileMode = '';
+let gameNetwork = '';
+function privatePanel() {
+  const address = W.privateAddress,
+    ready = D.tailnet.length > 0;
+  const current = address
+    ? `<p>Invia agli amici questo indirizzo privato. In Minecraft Java scegliete Multigiocatore → Aggiungi server.</p>
+ <div class="addressBar row wrap"><strong>${esc(address)}</strong>${btn('copyPrivate', 'Copia indirizzo', 'copy', 'primary')}</div>
+ <div class="row wrap">${btn('invitePrivate', 'Copia invito con versione', 'file-text', 'text')}${btn('privateOff', 'Chiudi partita privata', 'square', 'stop')}</div>`
+    : `<p>Gioca con le persone autorizzate sulla tua rete Tailscale, anche da un altro Wi-Fi o con dati mobili. Lascia disattivato “Apri in rete”.</p>
+ ${ready ? '<p>Tailscale rilevato · ' + esc(D.tailnet[0]) + '</p>' : '<p class="notice">Connetti Tailscale sul PC e premi Rileva rete.</p>'}
+ ${W.lan ? '<p class="notice">Il gioco ascolta già su tutte le schede di rete. Per gestire solo Tailscale, ferma il mondo, disattiva “Apri in rete” e riavvia.</p>' : ''}
+ <div class="actions wrap">${W.status === 'on' ? btn('privateOn', 'Avvia partita privata', 'shield-check', 'primary', !ready || W.lan ? 'disabled' : '') : controller()}
+ ${btn('netRefresh', 'Rileva rete', 'refresh-cw', 'soft')}${btn('settings', 'Impostazioni', 'settings', 'text')}</div>`;
+  return `<section class="panel shareCard"><div class="row wrap"><h3>${icon('shield-check')}Minecraft Java · Tailscale</h3><span class="status ${address ? 'on' : 'off'}"><i></i>${address ? 'Partita attiva' : 'Non condiviso'}</span></div>
+ <div class="shareMain"><h2>${esc(W.name)}</h2>${meta(W)}${current}</div>
+ ${D.internet.world === W.id ? '<p class="notice">Anche Playit è attivo. Chiudilo nella scheda Playit per consentire solo gli ingressi privati.</p>' : ''}
+ <div class="networkNote">${icon('users', 17)}<span>${W.online ? 'Verifica account attiva' : 'Verifica account disattivata'} · ${W.whitelist ? 'Lista consentiti attiva' : 'Lista consentiti disattivata'}</span></div></section>
+ <section class="panel"><h3>${icon('users')}Invita gli amici</h3>
+ <ol class="guide"><li>Installa ${link('https://tailscale.com/download', 'Tailscale')} sui PC che userete per giocare. Ognuno accede con il proprio account.</li>
+ <li>Se gli amici non sono già autorizzati, apri ${link('https://login.tailscale.com/admin/machines', 'Dispositivi Tailscale')}, scegli il PC host e usa “Share”. Invia privatamente il link e attendi che lo accettino. ${link('https://tailscale.com/docs/features/sharing', 'Guida alla condivisione')}</li>
+ <li>Avvia il mondo, premi “Avvia partita privata” e copia l’invito. Servono la stessa versione Java e le mod richieste.</li></ol>
+ <p>La condivisione del PC su Tailscale può rendere raggiungibili altri servizi. Limita l’accesso alla porta TCP ${W.port} nelle regole di rete. Tieni privati i dati di abbinamento dell’APK.</p></section>`;
+}
 const internetLabels = {
   off: 'Privato',
   error: 'Da controllare',
@@ -14,6 +37,8 @@ const internetLabels = {
 const internetBadge = (p) =>
   `<span class="status ${p.phase === 'open' ? 'on' : p.phase === 'off' ? 'off' : p.phase === 'error' ? 'error' : 'starting'}"><i></i>${internetLabels[p.phase]}</span>`;
 function shareStrip() {
+  if (W.privateAddress && D.internet.world !== W.id)
+    return `<section class="shareStrip row wrap shared"><div class="actions"><span class="netIcon">${icon('shield-check', 19)}</span><div><b>Multiplayer Tailscale</b><em>Minecraft Java · ${W.version}</em></div></div><div class="actions wrap">${btn('copyPrivate', esc(W.privateAddress), 'copy', 'soft publicIP')}${btn('privatePanel', 'Gestisci', 'arrow-right', 'text')}</div></section>`;
   const p = D.internet,
     active = p.world === W.id && p.address;
   return `<section class="shareStrip row wrap ${active ? 'shared' : ''}"><div class="actions"><span class="netIcon">${icon('globe', 19)}</span><div><b>${active ? 'Indirizzo Internet' : 'Gioca con gli amici'}</b><em>${active ? 'Minecraft Java · ' + W.version : p.world && p.world !== W.id ? 'Stai condividendo un altro mondo.' : p.phase === 'off' ? 'Invita da altre reti, anche con dati mobili.' : internetLabels[p.phase]}</em></div></div>
@@ -45,6 +70,13 @@ function shareDialog(action) {
   );
 }
 function internetPage() {
+  const current =
+    gameNetwork ||
+    (W.privateAddress || (!D.internet.world && D.tailnet.length && !D.internet.linked)
+      ? 'tailscale'
+      : 'playit');
+  const tabs = `<div class="actions tabs intro wrap">${btn('networkTab', 'Tailscale · Privato', 'shield-check', current === 'tailscale' ? 'active' : 'text', 'data-network="tailscale"')}${btn('networkTab', 'Playit · Pubblico', 'globe', current === 'playit' ? 'active' : 'text', 'data-network="playit"')}</div>`;
+  if (current === 'tailscale') return tabs + privatePanel();
   const p = D.internet,
     mine = p.world === W.id,
     owner = D.worlds.find((w) => w.id === p.world),
@@ -70,7 +102,10 @@ function internetPage() {
   <div class="actions wrap">${W.status === 'on' ? btn('share', 'Rendi server accessibile online', 'globe', 'primary') : controller()}
   ${!p.linked ? btn('associate', 'Collega Playit', 'link', 'soft') : ''}${btn('settings', 'Impostazioni', 'settings', 'text')}</div>`;
   }
-  return `<section class="panel shareCard"><div class="row wrap"><h3>${icon('globe')}Minecraft Java · Playit.gg</h3>${internetBadge(p)}</div>
+  return (
+    tabs +
+    `<section class="panel shareCard"><div class="row wrap"><h3>${icon('globe')}Minecraft Java · Playit.gg</h3>${internetBadge(p)}</div>
+ ${W.privateAddress ? '<p class="notice">Partita Tailscale attiva. Playit rende il mondo accessibile anche fuori dalla rete privata.</p>' : ''}
  <div class="shareMain">${work}</div>
  <div class="networkNote">${icon('shield-check', 17)}<span>${W.online ? 'Verifica account attiva' : 'Verifica account disattivata'} · ${W.whitelist ? 'Lista consentiti attiva' : 'Lista consentiti disattivata'}</span></div></section>
  <div class="grid netGrid"><section class="panel"><h3>${icon('users')}Per gli amici</h3>
@@ -79,7 +114,8 @@ function internetPage() {
  <section class="panel"><h3>${icon('smartphone')}Gestisci da fuori casa</h3><p>Controlla il server dal telefono con Tailscale. L’accesso all’app è separato dall’indirizzo pubblico dei giocatori.</p>${btn('mobileSetup', 'Configura Android', 'arrow-right', 'soft')}</section></div>
  <details ${p.error ? 'open' : ''}><summary>${icon('settings-2')}Collegamento Playit · ${p.linked ? 'associato' : 'da associare'}${icon('chevron-down')}</summary>
  <div class="inside"><p>Kumo scarica il client ufficiale al primo utilizzo. Se non riesci a creare automaticamente il tunnel, scollega l’agente da Kumo, scegli l’associazione manuale e segui la procedura. Nella dashboard elimina gli agenti che non usi più. Non indirizzare tunnel alle porte 17435 e 17436.</p>
- <div class="actions wrap">${link('https://playit.gg/account/tunnels', 'Dashboard Playit')}${busy ? '' : p.linked ? btn('forgetPlayit', 'Scollega Playit', 'power', 'text') : btn('manualLink', 'Associazione manuale', 'link', 'soft')}</div></div></details>`;
+ <div class="actions wrap">${link('https://playit.gg/account/tunnels', 'Dashboard Playit')}${busy ? '' : p.linked ? btn('forgetPlayit', 'Scollega Playit', 'power', 'text') : btn('manualLink', 'Associazione manuale', 'link', 'soft')}</div></div></details>`
+  );
 }
 function phone() {
   const m = D.mobile,
@@ -102,6 +138,7 @@ function phone() {
  <div class="actions wrap"><select id="lanip" aria-label="Indirizzo del PC" ${available.length ? '' : 'disabled'}>${available.length ? opt(same(available), m.address) : '<option>Nessuna interfaccia disponibile</option>'}</select>${btn('netRefresh', 'Rileva rete', 'refresh-cw', 'soft')}</div>
  ${!available.length ? `<p class="notice">${remote ? 'Tailscale non rilevato. Connetti il PC alla rete Tailscale e riprova.' : 'Nessuna rete locale rilevata.'}</p>` : ''}
  ${remote ? '<label class="row switch"><span>Ricorda il telefono<em>Ripristina l’accesso privato quando riapri Kumo sul PC.</em></span><input type="checkbox" id="rememberPhone"></label>' : ''}
+ <label class="row switch"><span>Permetti il multiplayer Tailscale dal telefono<em>Avvia e chiude le partite private. Per l’avvio serve la verifica account Minecraft.</em></span><input type="checkbox" id="phonePrivate"></label>
  <label class="row switch"><span>Permetti di gestire Playit dal telefono<em>Può pubblicare mondi con verifica account attiva e chiudere la condivisione.</em></span><input type="checkbox" id="phoneShare"></label>
  ${btn('pair', m.address || m.saved ? 'Sostituisci abbinamento' : 'Attiva abbinamento', 'smartphone', 'primary', available.length ? '' : 'disabled')}
  <p>La nuova associazione revoca la precedente. Kumo deve restare aperto sul PC. Il pannello Android usa HTTPS sulla porta privata 17436. Non inoltrarla sul router.</p></section>`;

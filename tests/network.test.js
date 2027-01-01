@@ -202,15 +202,27 @@ test('Android via HTTPS con adattatore simulato, accesso privato, persistenza e 
     };
     return srv;
   });
-  mobile.connectGame({
-    info: () => ({ linked: true, world: shared ? w.id : '', address: shared ? 'example.test' : '' }),
-    begin: () => {
-      shared = true;
+  let playing = false;
+  mobile.connectGame(
+    {
+      info: () => ({ linked: true, world: shared ? w.id : '', address: shared ? 'example.test' : '' }),
+      begin: () => {
+        shared = true;
+      },
+      end: () => {
+        shared = false;
+      },
     },
-    end: () => {
-      shared = false;
+    {
+      address: () => (playing ? host + ':25565' : ''),
+      start: async () => {
+        playing = true;
+      },
+      stop: () => {
+        playing = false;
+      },
     },
-  });
+  );
   t.after(() => mobile.close());
   let pairing = await mobile.enable(host, { share: false, remember: false });
   const ca = JSON.parse(fs.readFileSync(path.join(root, 'mobile.json'))).cert;
@@ -243,8 +255,10 @@ test('Android via HTTPS con adattatore simulato, accesso privato, persistenza e 
   const first = (await pair()).token;
   assert.ok(first);
   assert.ok((await post({ action: 'share' }, first)).error);
+  assert.ok((await post({ action: 'privateOn' }, first)).error);
+  assert.equal(playing, false);
   assert.equal(shared, false);
-  pairing = await mobile.enable(host, { share: true, remember: true });
+  pairing = await mobile.enable(host, { share: true, remember: true, privateGame: true });
   const second = (await pair()).token;
   assert.ok(second);
   assert.ok((await pair()).error);
@@ -256,6 +270,11 @@ test('Android via HTTPS con adattatore simulato, accesso privato, persistenza e 
   assert.equal(mobile.info().code, '');
   assert.ok((await post({ action: 'status' }, first)).error);
   assert.ok((await post({ action: 'status' })).error);
+  const game = await post({ action: 'privateOn' }, second);
+  assert.equal(game.canPrivate, true);
+  assert.equal(game.worlds[0].privateAddress, host + ':25565');
+  await post({ action: 'privateOff' }, second);
+  assert.equal(playing, false);
   w.online = false;
   assert.ok((await post({ action: 'share' }, second)).error);
   w.online = true;

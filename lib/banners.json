@@ -1,0 +1,26 @@
+{
+  "miku": {
+    "url": "https://i.pinimg.com/originals/b8/97/cc/b897cc7683626a114ed38d1bb280bda1.jpg",
+    "sha256": "852e1c92212d570ce3742d71ee411b26dba988ec5fdc796fc74150f71ebbe553"
+  },
+  "natsuki": {
+    "url": "https://i.pinimg.com/originals/05/31/ab/0531abf49e359eed92d35935aafed7f1.jpg",
+    "sha256": "1fa768e0c2c93ccd4450c8c48440c4a2d171e9fb1d40bcc7babcd7599f40f662"
+  },
+  "teto": {
+    "url": "https://i.pinimg.com/originals/02/f5/0e/02f50e136cd26cb596db1c0853ee36b6.jpg",
+    "sha256": "3241175aa4f9b75a2beb9040977f7dec73f0bdddf1f15cc109a39514bacea866"
+  },
+  "neru": {
+    "url": "https://i.pinimg.com/originals/a3/34/4e/a3344e9d34dd7d549ff62dcabd56b81c.jpg",
+    "sha256": "4e98b30f934931f5cc1fb6ee7e810215efb171f8b0aa179a206a74fc676c5800"
+  },
+  "soul": {
+    "url": "https://i.pinimg.com/originals/37/98/7f/37987fdc1cbd2f9f0ce49231ee632d5c.jpg",
+    "sha256": "d86bbd82ea9ae1c57506846851638f82c84ff1f2df970ace6827500cadb31fdc"
+  },
+  "classic": {
+    "url": "https://i.pinimg.com/originals/e7/f3/15/e7f315e2cac03339fd70c55ef4879812.jpg",
+    "sha256": "62dcf015372ab331212a6554715fea8ed2262464f9572b3f7b453ffd11882002"
+  }
+}

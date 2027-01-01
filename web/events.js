@@ -42,6 +42,8 @@ async function startServer() {
   await sync(true);
 }
 async function transfer(b, file) {
+  if (file?.size > (kind === 'modpack' ? 10 : 1) * 1024 ** 3)
+    throw Error('Limite di ' + (kind === 'modpack' ? 10 : 1) + ' GB superato.');
   if (!isIdle()) throw Error('Ferma il server prima di installare contenuti.');
   if (
     !confirm(
@@ -61,8 +63,72 @@ async function transfer(b, file) {
   toast(msg);
   await sync();
 }
+async function setOperator(player, enable) {
+  const message = enable
+    ? 'Dare a ' +
+      player +
+      ' i permessi di operatore? Potrà usare anche i comandi di amministrazione.' +
+      (!W.online ? ' Senza verifica account chiunque può entrare con questo nome.' : '')
+    : 'Revocare i permessi di ' + player + '?';
+  if (!confirm(message)) return;
+  await api('operator', { player, enable });
+  await sync(true);
+  toast(
+    enable && !W.players.includes(player)
+      ? 'Comandi al prossimo ingresso di ' + player
+      : 'Richiesta inviata. Controlla l’elenco operatori.',
+  );
+}
 async function handle(a, d) {
   switch (a) {
+    case 'update': {
+      modal('Aggiornamenti', '<p>Controllo la versione stabile su GitHub…</p>');
+      try {
+        const info = await api('checkUpdate');
+        if (!el('modal').open) return;
+        const busy = D.worlds.some((w) => !['off', 'error'].includes(w.status));
+        const note = info
+          ? '<p>Disponibile Kumo ' + esc(info.tag) + ' · ' + Math.ceil(info.size / 1048576) + ' MB.</p>'
+          : '<p>Hai già la versione più recente.</p>';
+        modal(
+          'Kumo MC ' + esc(D.version),
+          note +
+            '<p>La versione Windows si riaprirà dopo l’aggiornamento. Mondi, impostazioni e banner restano sul PC.</p>' +
+            (info && busy
+              ? '<p class="notice">Prima arresta i mondi e attendi la fine delle operazioni.</p>'
+              : '') +
+            link('https://github.com/Kyoma0oin/Kumo-MC/releases/latest', 'Note della versione'),
+          btn('close', 'Chiudi', '', 'text') +
+            (info && D.canUpdate
+              ? btn(
+                  'installUpdate',
+                  'Scarica e aggiorna',
+                  'download',
+                  'primary',
+                  'data-tag="' + esc(info.tag) + '" ' + (busy ? 'disabled' : ''),
+                )
+              : ''),
+        );
+      } catch (err) {
+        modal(
+          'Aggiornamenti',
+          '<p>' + esc(err.message) + '</p>',
+          btn('update', 'Riprova', 'refresh-cw', 'soft'),
+        );
+      }
+      return;
+    }
+    case 'installUpdate':
+      modal(
+        'Aggiornamento',
+        '<p>Scarico la versione da GitHub e ne verifico l’impronta. Tieni aperto Kumo.</p>',
+      );
+      await api('installUpdate', { tag: d.tag });
+      clearInterval(poll);
+      document.body.innerHTML =
+        '<main><h1>Aggiornamento verificato</h1><p>Kumo si riaprirà tra poco.</p></main>';
+      window.close();
+      return;
     case 'nav':
       return go(d.tab);
     case 'menu':
@@ -155,9 +221,26 @@ async function handle(a, d) {
       await api('theme', { theme: d.theme });
       break;
     case 'resetPic':
+      await api('resetBanner', { theme: D.theme });
       localStorage.removeItem('pic-' + D.theme);
-      theme();
-      return render();
+      break;
+    case 'installBanners': {
+      if (
+        !confirm(
+          'Scaricare da Pinterest i banner mancanti e conservarli sul PC? Le tue immagini personalizzate avranno la precedenza.',
+        )
+      )
+        return;
+      toast('Scarico i banner principali…');
+      const { failed } = await api('installBanners');
+      toast(
+        failed.length
+          ? 'Alcuni banner non sono disponibili. Riprova più tardi.'
+          : 'I sei banner sono disponibili offline.',
+        !!failed.length,
+      );
+      break;
+    }
     case 'pair':
       if (
         (D.mobile.address || D.mobile.saved) &&
@@ -168,11 +251,46 @@ async function handle(a, d) {
         ip: el('lanip').value,
         remember: el('rememberPhone')?.checked === true,
         share: el('phoneShare')?.checked === true,
+        privateGame: el('phonePrivate')?.checked === true,
       });
       break;
     case 'netRefresh':
       await api('refreshNetwork');
       break;
+    case 'networkTab':
+      gameNetwork = d.network;
+      if (gameNetwork === 'tailscale') await api('refreshNetwork');
+      break;
+    case 'privatePanel':
+      gameNetwork = 'tailscale';
+      return go('internet');
+    case 'privateOn':
+      if (
+        !confirm(
+          'Condividere questo mondo con i dispositivi autorizzati da Tailscale?' +
+            (!W.online
+              ? ' Senza verifica account, un altro giocatore può usare il nome di un operatore.'
+              : '') +
+            (!W.whitelist ? ' La lista consentiti è disattivata.' : ''),
+        )
+      )
+        return;
+      await api('privateOn', { ip: D.tailnet[0], offline: !W.online });
+      gameNetwork = 'tailscale';
+      break;
+    case 'privateOff':
+      if (!confirm('Disconnettere i giocatori entrati tramite Tailscale? Il mondo resterà acceso.')) return;
+      await api('privateOff');
+      break;
+    case 'copyPrivate':
+    case 'invitePrivate':
+      if (!W.privateAddress) throw Error('Indirizzo privato non disponibile.');
+      await navigator.clipboard.writeText(
+        (a === 'invitePrivate'
+          ? W.name + ' · Minecraft Java ' + W.version + ' · ' + loaders[W.loader] + ' · Tailscale\n'
+          : '') + W.privateAddress,
+      );
+      return toast('Indirizzo privato copiato.');
     case 'share':
     case 'associate':
     case 'manualLink':
@@ -230,8 +348,16 @@ async function handle(a, d) {
     case 'unpair':
       await api('unpair');
       break;
+    case 'revokeAdmin':
+      return setOperator(d.player, false);
+    case 'gamemode':
+      if (!['creative', 'survival'].includes(d.mode) || !W.players.includes(d.player))
+        throw Error('Giocatore non in linea');
+      await api('command', { cmd: 'gamemode ' + d.mode + ' ' + d.player });
+      return toast('Cambio modalità inviato per ' + d.player);
     case 'player':
       el('player').value = d.player;
+      if (el('adminPlayer')) el('adminPlayer').value = d.player;
       el('operation').focus();
       return;
     case 'discover':
@@ -294,17 +420,11 @@ document.addEventListener('change', async (e) => {
       const f = x.files[0];
       if (!['image/png', 'image/jpeg', 'image/webp'].includes(f.type) || f.size > 2097152)
         throw Error('Scegli un’immagine fino a 2 MB');
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          localStorage.setItem('pic-' + D.theme, reader.result);
-          theme();
-          render();
-        } catch {
-          toast('Spazio insufficiente per questa immagine', true);
-        }
-      };
-      reader.readAsDataURL(f);
+      const k = D.theme;
+      await net('/banner?theme=' + k, f);
+      localStorage.removeItem('pic-' + k);
+      await sync(true);
+      toast('Banner salvato sul PC.');
     }
   } catch (e) {
     toast(e.message, true);
@@ -324,10 +444,11 @@ document.addEventListener('submit', async (e) => {
       el('cmd').value = '';
       await sync();
     }
+    if (e.target.id === 'grantAdmin') await setOperator(el('adminPlayer').value, true);
     if (e.target.id === 'manage') {
       const op = el('operation').value,
         name = el('player').value;
-      if (op === 'op' && !confirm('Dare i permessi di amministratore a ' + name + '?')) return;
+      if (op === 'op' || op === 'deop') return await setOperator(name, op === 'op');
       await api('command', { cmd: op + ' ' + name });
       await sync();
     }
