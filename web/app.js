@@ -234,12 +234,18 @@ function render() {
   if (tab === 'content' && W) refreshLibrary();
 }
 function emptyWorlds() {
-  return `<section class="empty">${icon('boxes', 44)}<h2>Nessun mondo attivo</h2>${btn('create', 'Crea il primo mondo', 'plus', 'primary')}</section>`;
+  return `<section class="empty">${icon('boxes', 44)}<h2>Nessun mondo attivo</h2>${btn('create', 'Crea il primo mondo', 'plus', 'primary')}${trashButton()}</section>`;
 }
 function worlds() {
-  return D.worlds.length
-    ? `<div class="row intro"><p>${D.worlds.length} mondi salvati sul PC · ${D.worlds.filter((w) => w.status === 'on').length} online</p></div><div class="grid worlds">${D.worlds.map((w) => `<section><div class="picture">${label(w)}</div><div class="inside"><h2>${esc(w.name)}</h2>${meta(w)}<div class="row"><span>Porta ${w.port}</span>${btn('select', 'Apri', 'arrow-right', 'soft', 'data-id="' + w.id + '"')}</div></div></section>`).join('')}</div>`
-    : emptyWorlds();
+  if (!D.worlds.length) return emptyWorlds();
+  const cards = D.worlds
+    .map(
+      (w) => `<section><div class="picture">${label(w)}</div>
+    <div class="inside"><h2>${esc(w.name)}</h2><em>Porta ${w.port}${w.remove.world ? '' : ' · Mappa da generare'}</em>${meta(w)}
+    <div class="row wrap">${removeButton(w)}${btn('select', 'Apri', 'arrow-right', 'soft', 'data-id="' + w.id + '"')}</div></div></section>`,
+    )
+    .join('');
+  return `<div class="row intro wrap"><p>${D.worlds.length} ${D.worlds.length === 1 ? 'server salvato' : 'server salvati'} sul PC · ${D.worlds.filter((w) => w.status === 'on').length} online</p>${trashButton()}</div><div class="grid worlds">${cards}</div>`;
 }
 function home() {
   return `<section class="hero"><div class="heroArt"></div><div class="heroBody"><div class="row left">${label()}<span class="uptime" id="uptime"></span></div>
@@ -361,6 +367,14 @@ async function sync(force = false) {
   if (current !== serial) return;
   D = data;
   W = D.worlds.find((w) => w.id === id) || D.worlds[0];
+  if (
+    old &&
+    ((W?.id || '') !== id || old.worlds.find((w) => w.id === id)?.remove.world !== W?.remove.world) &&
+    tab !== 'new'
+  ) {
+    closeModal();
+    force = true;
+  }
   id = W?.id || '';
   localStorage.world = id;
   if (
@@ -378,6 +392,7 @@ async function sync(force = false) {
     D.worlds
       .map((w) => w.id + w.status + w.privateAddress + w.players.join(',') + JSON.stringify(w.operators))
       .join('/') +
+    JSON.stringify(D.trash) +
     JSON.stringify(D.internet) +
     D.tailnet.join(',');
   if (old)

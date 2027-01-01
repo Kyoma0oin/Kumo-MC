@@ -804,6 +804,42 @@ article > *:nth-child(3) {
   margin: 10px 0 17px;
   color: var(--muted);
 }
+.worlds h2, .trashTarget b {
+  overflow-wrap: anywhere;
+}
+.trashTarget {
+  padding: 14px 0;
+  font-size: 16px;
+}
+.trashRow {
+  padding: 17px 0;
+  border-top: 1px solid var(--line);
+}
+.trashRow > .actions:first-child {
+  color: var(--accent);
+  font-size: 13px;
+}
+.removeOption {
+  width: 100%;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+  gap: 14px;
+  padding: 15px;
+  margin: 10px 0;
+}
+.removeOption span {
+  flex: 1;
+}
+.removeOption svg:first-child {
+  color: var(--accent);
+}
+.removeOption[data-kind="server"] svg:first-child {
+  color: #ff8793;
+}
+dialog .actions.end {
+  flex-wrap: wrap;
+}
 .themes {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }

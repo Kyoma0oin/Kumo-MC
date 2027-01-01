@@ -152,6 +152,18 @@ test('HTTPS locale, autenticazione, revoca e codice monouso', async () => {
     const res = await post({ action: 'status' }, token);
     assert.ok(res.worlds.some((x) => x.id === w.id));
     assert.ok((await post({ action: 'command', id: w.id }, token)).error);
+    const trash = require('../lib/trash');
+    const tmp = b.make({ name: 'Da telefono' });
+    const remove = { action: 'removeServer', id: tmp.id, text: trash.choices(tmp).server };
+    assert.ok((await post(remove, token)).error);
+    assert.equal(b.find(tmp.id), tmp);
+    const second = await mobile.enable('192.168.22.1', { remove: true });
+    const paired = await post({ action: 'pair', code: second.code });
+    const next = await post(remove, paired.token);
+    assert.ok(!next.worlds.some((x) => x.id === tmp.id));
+    const key = trash.list()[0].key;
+    assert.ok((await post({ action: 'purge', id: w.id, key, name: tmp.name }, paired.token)).error);
+    assert.equal(trash.restore(key), tmp.id);
     mobile.close();
     assert.equal(mobile.info().connected, false);
   } finally {

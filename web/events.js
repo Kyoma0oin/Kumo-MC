@@ -191,6 +191,39 @@ async function handle(a, d) {
       toast('Creazione del backup…');
       await api('backup');
       return toast('Backup ZIP completato');
+    case 'chooseRemove':
+      return chooseRemove(D.worlds.find((w) => w.id === d.id));
+    case 'confirmRemove':
+      return confirmRemove(d);
+    case 'remove':
+      await api('remove', { id: d.id, kind: d.kind, confirmation: d.confirmation });
+      closeModal();
+      tab = 'worlds';
+      await sync(true);
+      return toast((d.kind === 'world' ? 'Mondo' : 'Server') + ' spostato nel cestino.');
+    case 'trash':
+      return trashList();
+    case 'restore':
+      id = await api('restore', { key: d.key });
+      closeModal();
+      tab = 'worlds';
+      await sync(true);
+      return toast('Ripristino completato.');
+    case 'confirmPurge':
+      return confirmPurge(d.key);
+    case 'purge': {
+      const field = el('purgeName');
+      field.disabled = true;
+      try {
+        await api('purge', { key: d.key, name: field.value });
+      } catch (err) {
+        field.disabled = false;
+        throw err;
+      }
+      if (field.isConnected) closeModal();
+      await sync(true);
+      return toast('Eliminazione definitiva completata.');
+    }
     case 'archive':
       if (!confirm('Archiviare ' + W.name + '? I file saranno conservati nella cartella archivio di Kumo.'))
         return;
@@ -252,6 +285,7 @@ async function handle(a, d) {
         remember: el('rememberPhone')?.checked === true,
         share: el('phoneShare')?.checked === true,
         privateGame: el('phonePrivate')?.checked === true,
+        remove: el('phoneRemove')?.checked === true,
       });
       break;
     case 'netRefresh':
@@ -431,6 +465,10 @@ document.addEventListener('change', async (e) => {
   }
 });
 document.addEventListener('input', (e) => {
+  if (e.target.id === 'purgeName') {
+    const b = $('#modal [data-do="purge"]');
+    b.disabled = e.target.value !== D.trash.find((t) => t.key === b.dataset.key)?.name;
+  }
   if (e.target.id === 'filter') {
     filter = e.target.value;
     live();

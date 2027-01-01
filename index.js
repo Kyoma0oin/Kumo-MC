@@ -25,6 +25,7 @@ const s = require('./lib/server'),
   mobile = require('./lib/mobile');
 const tailnet = require('./lib/tailnet');
 const operators = require('./lib/operators');
+const trash = require('./lib/trash');
 const updater = require('./lib/update');
 const internet = require('./lib/playit').manager(s);
 const privateGame = require('./lib/private-game').manager(s);
@@ -78,11 +79,13 @@ function view(id) {
     launchers,
     runtimes,
     mobile: mobile.info(),
+    trash: trash.list(),
     worlds: db.worlds.map((w) => {
       const st = s.state(w);
       return {
         ...w,
         ...operators.view(w),
+        remove: trash.choices(w),
         privateAddress: privateGame.address(w),
         generated: generated(w),
         java: s.major(w.version),
@@ -107,7 +110,10 @@ async function action(b, req) {
     case 'installUpdate':
       return updater.install(
         b.tag,
-        () => db.worlds.every((w) => ['off', 'error'].includes(s.state(w).status)) && !internet.info().world,
+        () =>
+          !trash.busy() &&
+          db.worlds.every((w) => ['off', 'error'].includes(s.state(w).status)) &&
+          !internet.info().world,
         () => {
           mobile.close(false);
           setTimeout(() => process.exit(0), 450);
@@ -115,6 +121,12 @@ async function action(b, req) {
       );
     case 'state':
       return view(b.id);
+    case 'remove':
+      return trash.remove(b.id, b.kind, b.confirmation);
+    case 'restore':
+      return trash.restore(b.key);
+    case 'purge':
+      return trash.purge(b.key, b.name);
     case 'getBanner':
       return banners.get(b.theme);
     case 'resetBanner':
@@ -147,7 +159,12 @@ async function action(b, req) {
       c.setKey(b.key);
       return;
     case 'pair':
-      return mobile.enable(b.ip, { remember: b.remember, share: b.share, privateGame: b.privateGame });
+      return mobile.enable(b.ip, {
+        remember: b.remember,
+        share: b.share,
+        privateGame: b.privateGame,
+        remove: b.remove,
+      });
     case 'playitLink':
       return internet.begin(null, { manual: b.manual === true });
     case 'playitOff':
@@ -162,7 +179,7 @@ async function action(b, req) {
       return;
     case 'quit':
       check(
-        db.worlds.every((w) => ['off', 'error'].includes(s.state(w).status)),
+        !trash.busy() && db.worlds.every((w) => ['off', 'error'].includes(s.state(w).status)),
         'Arresta prima tutti i server e attendi le operazioni in corso.',
       );
       setTimeout(() => process.exit(0), 200);
@@ -191,6 +208,10 @@ async function action(b, req) {
     }
     case 'archive':
       s.idle(w);
+      check(
+        !trash.list().some((item) => item.id === w.id),
+        'Prima ripristina o elimina le mappe di questo server nel cestino.',
+      );
       ensure(join(root, 'archivio'));
       save(join(dir(w.id), 'profilo.json'), w);
       fs.renameSync(dir(w.id), join(root, 'archivio', w.id));
@@ -322,7 +343,11 @@ if (process.env.KUMO_TRAY)
     .on('line', (line) => {
       if (line === 'open') notifyOpen();
       if (line === 'exit') {
-        if (!updater.busy() && db.worlds.every((w) => ['off', 'error'].includes(s.state(w).status)))
+        if (
+          !updater.busy() &&
+          !trash.busy() &&
+          db.worlds.every((w) => ['off', 'error'].includes(s.state(w).status))
+        )
           process.exit(0);
         else process.stdout.write(JSON.stringify({ event: 'busy' }) + '\n');
       }

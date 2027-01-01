@@ -84,6 +84,16 @@ La verifica account Microsoft è attiva per impostazione iniziale. La disattivaz
 - Scegli seed e tipo di terreno prima di generare la mappa. Il bioma singolo usa un datapack. Alcune combinazioni dipendono dalla versione. Seleziona solo biomi già disponibili nella tua versione. Le regole di gioco gestite da Kumo vengono riapplicate a ogni avvio.
 - Per cambiare versione, loader o mappa, ferma prima il server. Kumo crea un backup prima di sostituire una mappa, installare un modpack o cambiare versione o loader di un mondo generato. Evita il downgrade dei salvataggi.
 
+### Eliminare un mondo o un server
+
+Arresta il server e attendi la fine di eventuali backup o importazioni. Apri **I miei mondi → Elimina** sulla scheda corretta oppure **Impostazioni → Elimina**. Prima di confermare controlla nome e porta.
+
+- **Elimina mondo** sposta nel cestino la cartella `world`, incluse le dimensioni, i progressi dei giocatori e i datapack. Il server conserva mod, operatori e impostazioni. Se la cartella non esiste ancora, questa opzione è disattivata. Puoi cambiare il seed prima di riavviare per generare una nuova mappa.
+- **Elimina server** sposta nel cestino il profilo e l'intera cartella del server, compresi il mondo attivo e le mod. Le copie ZIP in `backup` restano sul PC.
+- Da **I miei mondi → Cestino** puoi ripristinare i file anche dopo un riavvio. Se hai rimosso entrambi, ripristina prima il server. Se hai già generato un nuovo mondo, spostalo nel cestino prima di ripristinare quello precedente. Usa la stessa versione e lo stesso software del salvataggio. Il ripristino della mappa recupera anche seed e impostazioni del terreno.
+- Per liberare spazio, sul PC scegli **Elimina definitivamente** e digita il nome esatto. Ogni voce è indipendente. Se ci sono altre mappe di quel server nel cestino, decidi prima quali recuperare. Il cestino non si svuota da solo.
+- Su Android, per autorizzare il solo spostamento nel cestino, seleziona **App Android → Permetti di eliminare mondi e server** sul PC prima di abbinare il telefono. Gli abbinamenti esistenti non ricevono automaticamente questo permesso.
+
 ### Dati e backup
 
 Tutti i dati sono in `%LOCALAPPDATA%\Kumo\Dati`. I mondi sono in `mondi\<id>`, le copie ZIP in `backup\<id>` e i mondi archiviati in `archivio\<id>`. Per un ripristino manuale crea un mondo con le stesse impostazioni, apri la sua cartella da Kumo, ferma il server e copia i contenuti del backup. `profilo.json` documenta le impostazioni. Conserva una copia separata dei dati importanti.

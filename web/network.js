@@ -129,6 +129,7 @@ function phone() {
   <div class="fields"><label>Indirizzo del PC<input readonly value="${m.address}"></label>
   ${m.code ? `<label>Impronta del PC<input readonly value="${m.pin}"></label><label>Codice monouso · <span id="pairtime"></span><input readonly value="${m.code}"></label>${btn('remoteCopy', 'Copia dati privati', 'copy', 'soft')}` : ''}</div>
   <p>${m.connected ? 'Telefono autorizzato. ' + (m.remember ? 'Abbinamento salvato su questo PC.' : 'Valido fino alla chiusura di Kumo.') + ' ' + (m.share ? 'Può anche gestire Playit.' : '') : 'Inserisci i dati solo in Kumo Remote. Il codice dura cinque minuti e ammette cinque tentativi.'}</p>
+  ${m.remove ? '<p class="notice">Il telefono può spostare mondi e server nel cestino.</p>' : ''}
   ${btn('unpair', 'Revoca accesso', 'power', 'stop')}</section>`
     : m.saved
       ? `<section class="panel"><p>Abbinamento salvato. In attesa della rete Tailscale del PC.</p>${btn('unpair', 'Revoca accesso', 'power', 'stop')}</section>`
@@ -141,6 +142,7 @@ function phone() {
  ${remote ? '<label class="row switch"><span>Ricorda il telefono<em>Ripristina l’accesso privato quando riapri Kumo sul PC.</em></span><input type="checkbox" id="rememberPhone"></label>' : ''}
  <label class="row switch"><span>Permetti il multiplayer Tailscale dal telefono<em>Avvia e chiude le partite private. Per l’avvio serve la verifica account Minecraft.</em></span><input type="checkbox" id="phonePrivate"></label>
  <label class="row switch"><span>Permetti di gestire Playit dal telefono<em>Può pubblicare mondi con verifica account attiva e chiudere la condivisione.</em></span><input type="checkbox" id="phoneShare"></label>
+ <label class="row switch"><span>Permetti di eliminare mondi e server<em>Solo a server spento. Ripristino e cancellazione definitiva sono disponibili solo sul PC.</em></span><input type="checkbox" id="phoneRemove"></label>
  ${btn('pair', m.address || m.saved ? 'Sostituisci abbinamento' : 'Attiva abbinamento', 'smartphone', 'primary', available.length ? '' : 'disabled')}
  <p>La nuova associazione revoca la precedente. Kumo deve restare aperto sul PC. Il pannello Android usa HTTPS sulla porta privata 17436. Non inoltrarla sul router.</p></section>`;
 }

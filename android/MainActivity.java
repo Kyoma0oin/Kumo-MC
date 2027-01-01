@@ -186,6 +186,27 @@ public class MainActivity extends Activity {
   else if(!current.optBoolean("online"))text("Per pubblicare dal telefono attiva la verifica account sul PC.",14,0xffbcc8d8,7);
   else button("Rendi accessibile online",false,v->new AlertDialog.Builder(this).setMessage("Chi conosce l’indirizzo Playit può raggiungere il mondo. Usa la lista consentiti per limitare gli ingressi. Continuare?").setPositiveButton("Condividi",(d,i)->call("share","")).setNegativeButton("Annulla",null).show());
  }
+ private void removal(JSONObject current,String state){
+  JSONObject choices=current.optJSONObject("remove");
+  if(choices==null)return;
+  text("Gestione file",18,Color.WHITE,22);
+  if(!state.equals("off")&&!state.equals("error")){text("Arresta il server prima di eliminare un mondo o un server.",14,0xffbcc8d8,7);return;}
+  final String id=current.optString("id"),name=current.optString("name");
+  for(String kind:new String[]{"world","server"}){
+   final boolean server=kind.equals("server");
+   final String stamp=choices.optString(kind);
+   if(stamp.isEmpty())continue;
+   final String title=server?"Elimina server":"Elimina mondo";
+   String detail=server?"Sposti nel cestino il profilo, le mod, le impostazioni e il mondo. I backup ZIP restano sul PC.":"Sposti nel cestino mappa, progressi e datapack. Il server conserva mod e impostazioni. Al prossimo avvio verrà generato un nuovo mondo.";
+   Button remove=button(title,false,v->new AlertDialog.Builder(this).setTitle(title+"?")
+    .setMessage(name+" · Porta "+current.optInt("port")+"\n\n"+detail+"\n\nPuoi ripristinare dal cestino sul PC.")
+    .setNegativeButton("Annulla",null).setPositiveButton("Sposta nel cestino",(d,i)->{
+     if(!id.equals(selected)||busy){Toast.makeText(this,"Attendi e riprova dal server scelto.",Toast.LENGTH_LONG).show();return;}
+     call(server?"removeServer":"removeWorld",stamp);
+    }).show());
+   if(server)remove.setTextColor(0xffff9a9f);
+  }
+ }
  private String status(String s){switch(s){case "on":return "Online";case "off":return "Spento";case "starting":return "Avvio in corso";case "stopping":return "Arresto";case "error":return "Errore";default:return "Occupato";}}
  private void draw(JSONObject res)throws Exception{
   String connection="Connesso   •   "+("tailscale".equals(res.optString("via"))?"Tailscale":"LAN")+"   •   "+ip;
@@ -218,10 +239,11 @@ public class MainActivity extends Activity {
     text("Console",18,Color.WHITE,22);
     JSONArray logs=current.getJSONArray("logs");StringBuilder out=new StringBuilder();for(int i=Math.max(0,logs.length()-10);i<logs.length();i++)out.append(logs.getString(i)).append("\n");
     TextView log=text(out.length()==0?"Nessun evento":out.toString().trim(),12,0xffc7d9de,9);log.setTypeface(Typeface.MONOSPACE);log.setBackground(shape(card,radius));log.setPadding(dp(12),dp(12),dp(12),dp(12));
-  }else text("Crea il primo mondo sul PC.",19,Color.WHITE,28);
+    removal(current,state);
+  }else text("Crea un mondo o ripristina un server dal cestino sul PC.",19,Color.WHITE,28);
   disconnect();updateButton();scroll.post(()->scroll.scrollTo(0,y));
  }
- private void updateButton(){button("Controlla aggiornamenti · 1.2.1",false,v->updates.check());}
+ private void updateButton(){button("Controlla aggiornamenti · 1.3.0",false,v->updates.check());}
  private void logout(String notice){token="";pin="";prefs.edit().clear().apply();cachedImage=null;cachedKey="";for(String k:new String[]{"miku","natsuki","neru","soul","classic","teto"})new File(getFilesDir(),k+".banner").delete();login(notice);}
  private void disconnect(){button("Scollega questo telefono",false,v->new AlertDialog.Builder(this).setMessage("Rimuovere l’abbinamento? Per collegarti di nuovo servirà un nuovo codice sul PC.").setPositiveButton("Scollega",(d,i)->{if(!busy)call("disconnect","");else Toast.makeText(this,"Attendi la risposta e riprova.",Toast.LENGTH_SHORT).show();}).setNegativeButton("Annulla",null).show());}
  static String fingerprint(X509Certificate certificate)throws Exception{
@@ -262,6 +284,10 @@ public class MainActivity extends Activity {
       if(response.has("error")){String error=response.getString("error");if(error.startsWith("Ricollega")){logout(error);}else{message.setText(error);Toast.makeText(this,error,Toast.LENGTH_LONG).show();}return;}
       if(action.equals("pair")){
        pin=response.getString("_pin");token=response.getString("token");prefs.edit().putString("ip",ip).putString("pin",pin).putString("token",token).apply();call("status","");return;
+      }
+      if(action.equals("removeWorld")||action.equals("removeServer")){
+       showing=false;
+       Toast.makeText(this,"Spostato nel cestino sul PC.",Toast.LENGTH_LONG).show();
       }
       draw(response);
      }catch(Exception e){message.setText("Risposta del PC non valida.");}
